@@ -19,7 +19,7 @@ describe('GET /api/public/track/:trackingId', () => {
     const res = await track(visit.trackingId);
     expect(res.status).toBe(200);
     expect(Object.keys(res.body).sort()).toEqual(
-      ['clinicName', 'doctorName', 'nowServing', 'patientsAhead', 'status', 'tokenNumber'].sort()
+      ['clinicName', 'doctorName', 'estimatedWait', 'nowServing', 'patientsAhead', 'status', 'tokenNumber'].sort()
     );
     expect(res.body.tokenNumber).toBe(1);
     expect(res.body.status).toBe('waiting');

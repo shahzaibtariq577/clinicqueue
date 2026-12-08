@@ -53,6 +53,34 @@ describe('POST /api/patients', () => {
     expect((await newPatient(reception.token, { gender: 'robot' })).res.status).toBe(400);
   });
 
+  it('only accepts a real Pakistan mobile number (WhatsApp links depend on it)', async () => {
+    const { reception } = await setup();
+    // one digit short, a landline-style number, a foreign number, letters
+    for (const phone of ['0321177885', '0412345678', '+1 415 555 0132', '0003333000', 'abcdefghijk']) {
+      expect((await newPatient(reception.token, { phone })).res.status).toBe(400);
+    }
+    // the common ways of writing the same valid number
+    const ok = await newPatient(reception.token, { phone: '+92 300 1234567' });
+    expect(ok.res.status).toBe(201);
+    expect(ok.res.body.patient.phone).toBe('923001234567');
+  });
+
+  it('also checks the phone number when a patient is edited', async () => {
+    const { reception } = await setup();
+    const p = await newPatient(reception.token);
+    const bad = await request(app)
+      .patch(`/api/patients/${p.id}`)
+      .set(bearer(reception.token))
+      .send({ phone: '0321177885' });
+    expect(bad.status).toBe(400);
+    const good = await request(app)
+      .patch(`/api/patients/${p.id}`)
+      .set(bearer(reception.token))
+      .send({ phone: '0321-1778855' });
+    expect(good.status).toBe(200);
+    expect(good.body.patient.phone).toBe('923211778855');
+  });
+
   it('ignores a clinicId sent in the body', async () => {
     const a = await setup();
     const b = await setup();

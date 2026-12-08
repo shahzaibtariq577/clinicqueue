@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { GENDERS } from '../models/Patient';
-import { isValidPhone, normalizePhone } from '../utils/phone';
+import { isValidPakistanMobile, normalizePhone } from '../utils/phone';
 
 const name = z.string().trim().min(2, 'Name is too short').max(100, 'Name is too long');
 const phone = z
   .string()
   .trim()
   .transform(normalizePhone)
-  .refine(isValidPhone, 'Enter a valid phone number');
+  .refine(isValidPakistanMobile, 'Enter a valid mobile number, like 0321-1234567');
 const age = z.number().int().min(0).max(120);
 const gender = z.enum(GENDERS);
 

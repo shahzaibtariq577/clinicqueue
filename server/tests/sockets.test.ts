@@ -114,7 +114,7 @@ describe('patient events (visit:updated)', () => {
     await until(events, 1);
     expect(events[0].status).toBe('called');
     expect(Object.keys(events[0]).sort()).toEqual(
-      ['clinicName', 'doctorName', 'nowServing', 'patientsAhead', 'status', 'tokenNumber'].sort()
+      ['clinicName', 'doctorName', 'estimatedWait', 'nowServing', 'patientsAhead', 'status', 'tokenNumber'].sort()
     );
   });
 

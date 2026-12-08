@@ -1,9 +1,10 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
-import { formatPhone, STATUS_LABEL } from '../format';
+import { formatPhone, isWhatsAppPhone, STATUS_LABEL, whatsappLink } from '../format';
 import { connectStaffSocket } from '../socket';
 import { Doctor, Patient, Visit, VisitStatus } from '../types';
+import '../phase5.css';
 
 type NextStatus = Exclude<VisitStatus, 'waiting'>;
 
@@ -133,6 +134,15 @@ export default function Queue() {
 
   // The public link for a patient. Works for everyone, no login needed.
   const patientLink = (v: Visit) => `${window.location.origin}/t/${v.trackingId}`;
+
+  // The message the receptionist sends on WhatsApp. Simple English, with the patient's own link.
+  const whatsappMessage = (v: Visit) => {
+    const doctor = v.doctor ? ` for Dr. ${v.doctor.name.replace(/^dr\.?\s+/i, '')}` : '';
+    return (
+      `Hello ${v.patient?.name ?? ''}, your token number is #${v.tokenNumber}${doctor}.\n` +
+      `You can see your place in the queue live here:\n${patientLink(v)}`
+    );
+  };
 
   const copyLink = async (v: Visit) => {
     try {
@@ -274,6 +284,16 @@ export default function Queue() {
                       <button className="small secondary" onClick={() => copyLink(v)}>
                         {copiedId === v.id ? 'Copied!' : 'Copy link'}
                       </button>
+                      {v.patient && isWhatsAppPhone(v.patient.phone) && (v.status === 'waiting' || v.status === 'called') && (
+                        <a
+                          className="whatsapp"
+                          href={whatsappLink(v.patient.phone, whatsappMessage(v))}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          WhatsApp
+                        </a>
+                      )}
                       {ACTIONS[v.status].map((a) => (
                         <button key={a.to} className={`small ${a.style}`} onClick={() => changeStatus(v, a.to)}>
                           {a.label}

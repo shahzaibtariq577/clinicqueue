@@ -11,3 +11,9 @@ export function normalizePhone(input: string): string {
 }
 
 export const isValidPhone = (digits: string): boolean => /^\d{10,15}$/.test(digits);
+
+/**
+ * A Pakistan mobile number after normalizePhone: 92 + 3 + 9 more digits (12 digits in total),
+ * for example 923211234567. WhatsApp links are built from this, so it must be exact.
+ */
+export const isValidPakistanMobile = (digits: string): boolean => /^923\d{9}$/.test(digits);

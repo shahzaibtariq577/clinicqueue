@@ -1,0 +1,17 @@
+/* WhatsApp link on the Queue page: looks like the small buttons next to it. */
+a.whatsapp {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #1fa855;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+a.whatsapp:hover { background: #178a45; }
+
+/* Estimated waiting time on the patient's page. */
+.track-estimate { border: 1px dashed #bbb; border-radius: 12px; padding: 12px; margin: 16px 0; }
+.track-estimate b { display: block; font-size: 1.2rem; }
+.track-estimate span { color: #666; font-size: .8rem; }

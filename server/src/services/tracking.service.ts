@@ -3,6 +3,7 @@ import { User } from '../models/User';
 import { IVisit, Visit } from '../models/Visit';
 import { AppError } from '../utils/AppError';
 import { isTrackingId } from '../utils/trackingId';
+import { estimateWait, minutesPerPatient, WaitEstimate } from '../utils/waitEstimate';
 
 /**
  * Everything a patient may see about their own token. Nothing else must ever be added here:
@@ -15,6 +16,7 @@ export interface PublicTracking {
   status: IVisit['status'];
   patientsAhead: number; // waiting or called, same doctor, same day, lower token
   nowServing: number | null; // token that is in consultation right now
+  estimatedWait: WaitEstimate | null; // a rough range in minutes; null when the token is not waiting
 }
 
 type VisitLike = Pick<IVisit, 'clinicId' | 'doctorId' | 'date' | 'trackingId' | 'tokenNumber' | 'status'>;
@@ -24,10 +26,43 @@ const WAITING_STATUSES = ['waiting', 'called'] as const;
 
 async function loadNames(visit: VisitLike) {
   const [clinic, doctor] = await Promise.all([
-    Clinic.findById(visit.clinicId).select('name'),
+    Clinic.findById(visit.clinicId).select('name settings'),
     User.findOne({ _id: visit.doctorId, clinicId: visit.clinicId }).select('name'),
   ]);
-  return { clinicName: clinic?.name ?? '', doctorName: (doctor?.name as string | undefined) ?? '' };
+  return {
+    clinicName: clinic?.name ?? '',
+    doctorName: (doctor?.name as string | undefined) ?? '',
+    defaultMinutes: clinic?.settings?.defaultConsultMinutes ?? 10,
+  };
+}
+
+/** How long one consultation takes for this doctor today (real average if enough data, else the default). */
+async function consultMinutes(visit: VisitLike, defaultMinutes: number): Promise<number> {
+  const finished = await Visit.find({
+    clinicId: visit.clinicId,
+    doctorId: visit.doctorId,
+    date: visit.date,
+    status: 'done',
+    startedAt: { $exists: true },
+    completedAt: { $exists: true },
+  }).select('startedAt completedAt');
+  const durations = finished.map((v) => v.completedAt!.getTime() - v.startedAt!.getTime());
+  return minutesPerPatient(durations, defaultMinutes);
+}
+
+function waitFor(
+  visit: VisitLike,
+  patientsAhead: number,
+  serving: number | null,
+  minutes: number
+): WaitEstimate | null {
+  if (!(WAITING_STATUSES as readonly string[]).includes(visit.status)) return null;
+  return estimateWait({ patientsAhead, someoneInConsultation: serving !== null, minutesPerPatient: minutes });
+}
+
+/** Removes the helper field so it never reaches the public response. */
+function publicNames(n: { clinicName: string; doctorName: string }) {
+  return { clinicName: n.clinicName, doctorName: n.doctorName };
 }
 
 async function nowServing(visit: VisitLike): Promise<number | null> {
@@ -62,12 +97,16 @@ export async function getPublicTracking(trackingId: string): Promise<PublicTrack
     }).select('tokenNumber'),
   ]);
 
+  const ahead = aheadOf(visit, waiting.map((w) => w.tokenNumber));
+  const minutes = await consultMinutes(visit, names.defaultMinutes);
+
   return {
-    ...names,
+    ...publicNames(names),
     tokenNumber: visit.tokenNumber,
     status: visit.status,
-    patientsAhead: aheadOf(visit, waiting.map((w) => w.tokenNumber)),
+    patientsAhead: ahead,
     nowServing: serving,
+    estimatedWait: waitFor(visit, ahead, serving, minutes),
   };
 }
 
@@ -87,6 +126,7 @@ export async function snapshotsAfterChange(changed: VisitLike): Promise<{ tracki
     }).select('tokenNumber trackingId status'),
   ]);
   const waitingTokens = waiting.map((w) => w.tokenNumber);
+  const minutes = await consultMinutes(changed, names.defaultMinutes);
 
   const targets: VisitLike[] = waiting.map((w) => ({
     clinicId: changed.clinicId,
@@ -98,14 +138,18 @@ export async function snapshotsAfterChange(changed: VisitLike): Promise<{ tracki
   }));
   if (!targets.some((t) => t.trackingId === changed.trackingId)) targets.push(changed); // e.g. just finished
 
-  return targets.map((t) => ({
-    trackingId: t.trackingId,
-    data: {
-      ...names,
-      tokenNumber: t.tokenNumber,
-      status: t.status,
-      patientsAhead: aheadOf(t, waitingTokens),
-      nowServing: serving,
-    },
-  }));
+  return targets.map((t) => {
+    const ahead = aheadOf(t, waitingTokens);
+    return {
+      trackingId: t.trackingId,
+      data: {
+        ...publicNames(names),
+        tokenNumber: t.tokenNumber,
+        status: t.status,
+        patientsAhead: ahead,
+        nowServing: serving,
+        estimatedWait: waitFor(t, ahead, serving, minutes),
+      },
+    };
+  });
 }

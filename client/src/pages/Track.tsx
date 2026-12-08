@@ -5,6 +5,7 @@ import { connectPatientSocket } from '../socket';
 import { STATUS_LABEL } from '../format';
 import { VisitStatus } from '../types';
 import '../tracking.css';
+import '../phase5.css';
 
 // Only these fields ever come from the public API. No phone, no names, no notes.
 interface Tracking {
@@ -14,6 +15,7 @@ interface Tracking {
   status: VisitStatus;
   patientsAhead: number;
   nowServing: number | null;
+  estimatedWait: { minMinutes: number; maxMinutes: number } | null;
 }
 
 function Message({ t }: { t: Tracking }) {
@@ -105,6 +107,17 @@ export default function Track() {
           <span>Patients ahead</span>
         </div>
       </div>
+
+      {data.estimatedWait && (
+        <div className="track-estimate">
+          <b>
+            {data.estimatedWait.minMinutes === 0
+              ? `Less than ${data.estimatedWait.maxMinutes} minutes`
+              : `About ${data.estimatedWait.minMinutes} to ${data.estimatedWait.maxMinutes} minutes`}
+          </b>
+          <span>Estimated waiting time. This is only a guess and can change.</span>
+        </div>
+      )}
 
       <div className={`track-live ${live ? '' : 'off'}`}>
         {live ? 'Live: this page updates by itself.' : 'Reconnecting... the page will update again shortly.'}
