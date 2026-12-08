@@ -1,8 +1,10 @@
 import { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { useAuth } from './AuthContext';
+import { Role, useAuth } from './AuthContext';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
+import Patients from './pages/Patients';
+import Queue from './pages/Queue';
 import Register from './pages/Register';
 
 function Protected({ children }: { children: ReactNode }) {
@@ -19,12 +21,27 @@ function GuestOnly({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+// Only lets the listed roles in. Everyone else is sent back to the dashboard.
+function RoleOnly({ roles, children }: { roles: Role[]; children: ReactNode }) {
+  const { user } = useAuth();
+  if (!user || !roles.includes(user.role)) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
       <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
       <Route path="/" element={<Protected><Dashboard /></Protected>} />
+      <Route
+        path="/patients"
+        element={<Protected><RoleOnly roles={['admin', 'receptionist']}><Patients /></RoleOnly></Protected>}
+      />
+      <Route
+        path="/queue"
+        element={<Protected><RoleOnly roles={['admin', 'receptionist']}><Queue /></RoleOnly></Protected>}
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
