@@ -2,6 +2,7 @@ import { Router } from 'express';
 import authRoutes from './auth.routes';
 import doctorRoutes from './doctor.routes';
 import patientRoutes from './patient.routes';
+import publicRoutes from './public.routes';
 import userRoutes from './user.routes';
 import visitRoutes from './visit.routes';
 
@@ -15,5 +16,6 @@ router.use('/users', userRoutes);
 router.use('/doctors', doctorRoutes);
 router.use('/patients', patientRoutes);
 router.use('/visits', visitRoutes);
+router.use('/public', publicRoutes);
 
 export default router;

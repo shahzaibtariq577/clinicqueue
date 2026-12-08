@@ -1,10 +1,15 @@
+import http from 'http';
 import { app } from './app';
 import { connectDb } from './config/db';
 import { env } from './config/env';
+import { initSockets } from './sockets';
 
 async function main() {
   await connectDb();
-  app.listen(env.PORT, () => console.log(`ClinicQueue API listening on port ${env.PORT}`));
+  // Express and Socket.io share one HTTP server (one port).
+  const server = http.createServer(app);
+  initSockets(server);
+  server.listen(env.PORT, () => console.log(`ClinicQueue API listening on port ${env.PORT}`));
 }
 
 main().catch((err) => {

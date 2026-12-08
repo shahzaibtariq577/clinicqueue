@@ -1,0 +1,17 @@
+.track-page { max-width: 440px; margin: 0 auto; padding: 24px 16px 48px; text-align: center; }
+.track-clinic { font-size: 1.1rem; font-weight: 600; margin: 0; }
+.track-doctor { color: #666; margin: 4px 0 20px; }
+.track-token { font-size: 4.5rem; font-weight: 800; line-height: 1; margin: 8px 0; }
+.track-token-label { color: #666; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
+.track-box { border-radius: 12px; padding: 16px; margin: 20px 0; font-size: 1.1rem; }
+.track-box.waiting { background: #fff7e0; }
+.track-box.called { background: #e1f5e5; font-weight: 700; font-size: 1.3rem; }
+.track-box.in_consultation { background: #e3efff; }
+.track-box.done { background: #eee; }
+.track-box.no_show, .track-box.cancelled { background: #fde7e7; }
+.track-stats { display: flex; gap: 12px; margin: 16px 0; }
+.track-stat { flex: 1; border: 1px solid #ddd; border-radius: 12px; padding: 12px 8px; }
+.track-stat b { display: block; font-size: 1.8rem; }
+.track-stat span { color: #666; font-size: .8rem; }
+.track-live { font-size: .8rem; color: #666; margin-top: 12px; }
+.track-live.off { color: #b45309; }

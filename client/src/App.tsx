@@ -6,6 +6,7 @@ import Login from './pages/Login';
 import Patients from './pages/Patients';
 import Queue from './pages/Queue';
 import Register from './pages/Register';
+import Track from './pages/Track';
 
 function Protected({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -31,6 +32,8 @@ function RoleOnly({ roles, children }: { roles: Role[]; children: ReactNode }) {
 export default function App() {
   return (
     <Routes>
+      {/* Public page for patients: no login. */}
+      <Route path="/t/:trackingId" element={<Track />} />
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
       <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
       <Route path="/" element={<Protected><Dashboard /></Protected>} />

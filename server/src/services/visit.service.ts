@@ -8,6 +8,7 @@ import { CreateVisitInput, ListVisitsQuery } from '../schemas/visit.schema';
 import { AppError } from '../utils/AppError';
 import { todayString } from '../utils/date';
 import { isObjectId } from '../utils/objectId';
+import { notifyVisitChanged } from '../sockets/emit';
 
 interface Auth {
   userId: string;
@@ -130,6 +131,7 @@ export async function createVisit(auth: Auth, input: CreateVisitInput) {
     trackingId: crypto.randomBytes(16).toString('base64url'), // 22 random characters
   });
 
+  await notifyVisitChanged(visit);
   return (await toVisitDtos(clinicId, [visit], role))[0];
 }
 
@@ -192,5 +194,6 @@ export async function changeStatus(auth: Auth, visitId: string, to: Exclude<Visi
   }
   if (!updated) throw new AppError(409, 'This token was just changed by someone else. Please refresh.');
 
+  await notifyVisitChanged(updated);
   return (await toVisitDtos(clinicId, [updated], role))[0];
 }

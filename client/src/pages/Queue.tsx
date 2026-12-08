@@ -1,7 +1,8 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { formatPhone, STATUS_LABEL } from '../format';
+import { connectStaffSocket } from '../socket';
 import { Doctor, Patient, Visit, VisitStatus } from '../types';
 
 type NextStatus = Exclude<VisitStatus, 'waiting'>;
@@ -29,6 +30,8 @@ export default function Queue() {
   const [visits, setVisits] = useState<Visit[]>([]);
   const [doctorFilter, setDoctorFilter] = useState('');
   const [listError, setListError] = useState('');
+  const [live, setLive] = useState(false);
+  const [copiedId, setCopiedId] = useState('');
 
   // "Create token" form
   const [patientSearch, setPatientSearch] = useState('');
@@ -49,7 +52,7 @@ export default function Queue() {
       .catch((err) => setFormError(err instanceof Error ? err.message : 'Could not load doctors'));
   }, []);
 
-  // Load today's tokens, and again every 15 seconds (live updates come in Phase 3).
+  // Load today's tokens.
   const loadVisits = useCallback(async () => {
     try {
       const qs = doctorFilter ? `?doctorId=${doctorFilter}` : '';
@@ -61,11 +64,29 @@ export default function Queue() {
     }
   }, [doctorFilter]);
 
+  // Always points to the newest loadVisits, so the socket (opened once) never uses an old filter.
+  const loadRef = useRef(loadVisits);
   useEffect(() => {
+    loadRef.current = loadVisits;
     loadVisits();
-    const timer = setInterval(loadVisits, 15000);
-    return () => clearInterval(timer);
   }, [loadVisits]);
+
+  // Live updates: the server says "queue:updated" and we reload the list.
+  // A slow 60-second reload stays as a safety net in case the connection drops silently.
+  useEffect(() => {
+    const socket = connectStaffSocket();
+    socket.on('connect', () => {
+      setLive(true);
+      loadRef.current(); // catch up on anything missed while offline
+    });
+    socket.on('disconnect', () => setLive(false));
+    socket.on('queue:updated', () => loadRef.current());
+    const fallback = setInterval(() => loadRef.current(), 60000);
+    return () => {
+      clearInterval(fallback);
+      socket.close();
+    };
+  }, []);
 
   // Search patients while the receptionist types.
   useEffect(() => {
@@ -108,6 +129,20 @@ export default function Queue() {
       setFormError(err instanceof Error ? err.message : 'Could not create the token');
     } finally {
       setBusy(false);
+    }
+  };
+
+  // The public link for a patient. Works for everyone, no login needed.
+  const patientLink = (v: Visit) => `${window.location.origin}/t/${v.trackingId}`;
+
+  const copyLink = async (v: Visit) => {
+    try {
+      await navigator.clipboard.writeText(patientLink(v));
+      setCopiedId(v.id);
+      setTimeout(() => setCopiedId(''), 2000);
+    } catch {
+      // If the browser blocks copying, show the link so it can be copied by hand.
+      window.prompt('Copy this patient link (Ctrl+C):', patientLink(v));
     }
   };
 
@@ -194,6 +229,10 @@ export default function Queue() {
         <div className="toolbar">
           <div>
             <h2>Today's queue</h2>
+            <span className="muted">{live ? 'Live' : 'Reconnecting...'}</span>
+            <button type="button" className="small secondary" onClick={() => loadVisits()} style={{ marginLeft: 8 }}>
+              Refresh
+            </button>
           </div>
           <div>
             <label htmlFor="q-filter">Show</label>
@@ -230,6 +269,12 @@ export default function Queue() {
                   <td><span className={`status ${v.status}`}>{STATUS_LABEL[v.status]}</span></td>
                   <td>
                     <div className="row-actions">
+                      <button className="small secondary" onClick={() => window.open(`/t/${v.trackingId}`, '_blank')}>
+                        Patient page
+                      </button>
+                      <button className="small secondary" onClick={() => copyLink(v)}>
+                        {copiedId === v.id ? 'Copied!' : 'Copy link'}
+                      </button>
                       {ACTIONS[v.status].map((a) => (
                         <button key={a.to} className={`small ${a.style}`} onClick={() => changeStatus(v, a.to)}>
                           {a.label}
