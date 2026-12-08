@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import authRoutes from './auth.routes';
 import doctorRoutes from './doctor.routes';
+import doctorScreenRoutes from './doctorScreen.routes';
 import patientRoutes from './patient.routes';
 import publicRoutes from './public.routes';
 import userRoutes from './user.routes';
@@ -14,6 +15,7 @@ router.get('/health', (_req, res) => {
 router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
 router.use('/doctors', doctorRoutes);
+router.use('/doctor', doctorScreenRoutes);
 router.use('/patients', patientRoutes);
 router.use('/visits', visitRoutes);
 router.use('/public', publicRoutes);

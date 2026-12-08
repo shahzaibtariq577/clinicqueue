@@ -137,7 +137,7 @@ describe('GET /api/visits (queue list)', () => {
     await tokenFor(c);
     const { id: p } = await newPatient(c.reception.token);
     await createVisit(c.reception.token, p, doctor2.id);
-    await setStatus(c.reception.token, t1.visitId, 'called');
+    await setStatus(c.doctor.token, t1.visitId, 'called');
 
     const all = await listVisits(c.reception.token);
     expect(all.status).toBe(200);
@@ -206,7 +206,7 @@ describe('PATCH /api/visits/:id/status', () => {
     const c = await clinicWithStaff();
     const { visitId } = await tokenFor(c);
 
-    const called = await setStatus(c.reception.token, visitId, 'called');
+    const called = await setStatus(c.doctor.token, visitId, 'called');
     expect(called.status).toBe(200);
     expect(called.body.visit.status).toBe('called');
     expect(called.body.visit.calledAt).not.toBeNull();
@@ -224,8 +224,8 @@ describe('PATCH /api/visits/:id/status', () => {
   it('rejects steps that skip the flow (409)', async () => {
     const c = await clinicWithStaff();
     const { visitId } = await tokenFor(c);
-    expect((await setStatus(c.reception.token, visitId, 'in_consultation')).status).toBe(409);
-    expect((await setStatus(c.reception.token, visitId, 'done')).status).toBe(409);
+    expect((await setStatus(c.doctor.token, visitId, 'in_consultation')).status).toBe(409);
+    expect((await setStatus(c.doctor.token, visitId, 'done')).status).toBe(409);
     const v = await Visit.findById(visitId);
     expect(v?.status).toBe('waiting');
   });
@@ -233,12 +233,12 @@ describe('PATCH /api/visits/:id/status', () => {
   it('never lets a visit go back to waiting (400), or leave a finished state (409)', async () => {
     const c = await clinicWithStaff();
     const { visitId } = await tokenFor(c);
-    await setStatus(c.reception.token, visitId, 'called');
-    await setStatus(c.reception.token, visitId, 'in_consultation');
-    await setStatus(c.reception.token, visitId, 'done');
+    await setStatus(c.doctor.token, visitId, 'called');
+    await setStatus(c.doctor.token, visitId, 'in_consultation');
+    await setStatus(c.doctor.token, visitId, 'done');
     expect((await setStatus(c.reception.token, visitId, 'waiting')).status).toBe(400);
-    expect((await setStatus(c.reception.token, visitId, 'called')).status).toBe(409);
-    expect((await setStatus(c.reception.token, visitId, 'cancelled')).status).toBe(409);
+    expect((await setStatus(c.doctor.token, visitId, 'called')).status).toBe(409);
+    expect((await setStatus(c.doctor.token, visitId, 'cancelled')).status).toBe(409);
   });
 
   it('allows cancel and no_show from waiting or called only', async () => {
@@ -247,13 +247,13 @@ describe('PATCH /api/visits/:id/status', () => {
     const b = await tokenFor(c);
     const d = await tokenFor(c);
     expect((await setStatus(c.reception.token, a.visitId, 'cancelled')).status).toBe(200);
-    expect((await setStatus(c.reception.token, b.visitId, 'called')).status).toBe(200);
+    expect((await setStatus(c.doctor.token, b.visitId, 'called')).status).toBe(200);
     expect((await setStatus(c.reception.token, b.visitId, 'no_show')).status).toBe(200);
-    await setStatus(c.reception.token, d.visitId, 'called');
-    await setStatus(c.reception.token, d.visitId, 'in_consultation');
+    await setStatus(c.doctor.token, d.visitId, 'called');
+    await setStatus(c.doctor.token, d.visitId, 'in_consultation');
     expect((await setStatus(c.reception.token, d.visitId, 'no_show')).status).toBe(409);
     expect((await setStatus(c.reception.token, d.visitId, 'cancelled')).status).toBe(409);
-    expect((await setStatus(c.reception.token, a.visitId, 'called')).status).toBe(409);
+    expect((await setStatus(c.doctor.token, a.visitId, 'called')).status).toBe(409);
   });
 
   it('allows only one patient in consultation per doctor', async () => {
@@ -288,10 +288,10 @@ describe('PATCH /api/visits/:id/status', () => {
     const a = await tokenFor(c);
     const { id: p } = await newPatient(c.reception.token);
     const b = (await createVisit(c.reception.token, p, doctor2.id)).body.visit.id as string;
-    await setStatus(c.admin.token, a.visitId, 'called');
-    await setStatus(c.admin.token, b, 'called');
-    expect((await setStatus(c.admin.token, a.visitId, 'in_consultation')).status).toBe(200);
-    expect((await setStatus(c.admin.token, b, 'in_consultation')).status).toBe(200);
+    await setStatus(c.doctor.token, a.visitId, 'called');
+    await setStatus(doctor2.token, b, 'called');
+    expect((await setStatus(c.doctor.token, a.visitId, 'in_consultation')).status).toBe(200);
+    expect((await setStatus(doctor2.token, b, 'in_consultation')).status).toBe(200);
   });
 
   it('lets a doctor change only their own patients (403 for another doctor\'s)', async () => {

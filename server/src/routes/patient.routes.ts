@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as controller from '../controllers/patient.controller';
+import * as historyController from '../controllers/history.controller';
 import { authenticate } from '../middleware/auth';
 import { requireRole } from '../middleware/role';
 import { validate } from '../middleware/validate';
@@ -13,6 +14,12 @@ router.use(authenticate);
 // Everyone on staff may read patients. Only admin and receptionist may change them.
 router.get('/', asyncHandler(async (req, res) => controller.list(req, res)));
 router.get('/:id', asyncHandler(async (req, res) => controller.get(req, res)));
+// A patient's earlier finished visits and notes: doctor and admin only (the receptionist never sees notes).
+router.get(
+  '/:id/history',
+  requireRole('admin', 'doctor'),
+  asyncHandler(async (req, res) => historyController.get(req, res))
+);
 router.post(
   '/',
   requireRole('admin', 'receptionist'),

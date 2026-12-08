@@ -14,3 +14,7 @@ export async function list(req: Request, res: Response) {
 export async function changeStatus(req: Request, res: Response) {
   res.json({ visit: await visitService.changeStatus(req.auth!, req.params.id, req.body.status) });
 }
+
+export async function updateNotes(req: Request, res: Response) {
+  res.json({ visit: await visitService.updateNotes(req.auth!, req.params.id, req.body.notes) });
+}

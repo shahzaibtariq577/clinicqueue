@@ -3,7 +3,7 @@ import * as controller from '../controllers/visit.controller';
 import { authenticate } from '../middleware/auth';
 import { requireRole } from '../middleware/role';
 import { validate } from '../middleware/validate';
-import { changeStatusSchema, createVisitSchema } from '../schemas/visit.schema';
+import { changeStatusSchema, createVisitSchema, updateNotesSchema } from '../schemas/visit.schema';
 import { asyncHandler } from '../utils/asyncHandler';
 
 const router = Router();
@@ -22,6 +22,13 @@ router.patch(
   '/:id/status',
   validate(changeStatusSchema),
   asyncHandler(async (req, res) => controller.changeStatus(req, res))
+);
+// Medical notes: doctor only (and only on their own patients: checked in the service).
+router.patch(
+  '/:id/notes',
+  requireRole('doctor'),
+  validate(updateNotesSchema),
+  asyncHandler(async (req, res) => controller.updateNotes(req, res))
 );
 
 export default router;

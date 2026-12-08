@@ -1,0 +1,21 @@
+.doctor-stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
+.doctor-stat { background: #f2f6fa; border-radius: 10px; padding: 8px 16px; font-size: 14px; }
+.doctor-stat b { font-size: 22px; margin-right: 6px; }
+
+button.call-next { width: 100%; padding: 22px 16px; font-size: 22px; border-radius: 12px; }
+
+.current-top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.current-token { font-size: 48px; font-weight: 800; line-height: 1; }
+.current-name { font-size: 20px; font-weight: 700; }
+.current-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.current-actions button { padding: 12px 22px; font-size: 16px; }
+
+.notes-box { width: 100%; min-height: 130px; padding: 10px 12px; border: 1px solid #c9d3dd; border-radius: 8px; font-size: 15px; font-family: inherit; resize: vertical; box-sizing: border-box; }
+.notes-box:focus { outline: 2px solid #2f80ed55; border-color: #2f80ed; }
+.notes-box:disabled { background: #f2f6fa; }
+.notes-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+
+.history-item { border-top: 1px solid #edf1f5; padding: 10px 0; }
+.history-item:first-child { border-top: 0; }
+.history-meta { font-size: 13px; color: #66788a; }
+.history-notes { white-space: pre-wrap; margin-top: 4px; }

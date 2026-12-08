@@ -14,6 +14,11 @@ export const changeStatusSchema = z.object({
   status: z.enum(['called', 'in_consultation', 'done', 'no_show', 'cancelled']),
 });
 
+// Notes may be empty (that clears them). 5000 characters is plenty for one visit.
+export const updateNotesSchema = z.object({
+  notes: z.string().max(5000, 'Notes can be at most 5000 characters'),
+});
+
 export const listVisitsQuerySchema = z.object({
   date: z
     .string()

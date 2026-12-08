@@ -22,8 +22,8 @@ const FEATURES: Record<Role, Feature[]> = {
     { title: 'Send on WhatsApp', text: 'Send the live tracking link to a patient.', status: 'Coming in Phase 5' },
   ],
   doctor: [
-    { title: 'Doctor screen', text: 'Call next, start, finish and add notes.', status: 'Coming in Phase 4' },
-    { title: 'Patient history', text: 'Previous visits and notes for the current patient.', status: 'Coming in Phase 4' },
+    { title: 'Doctor screen', text: 'Call next, start, finish and add notes.', status: 'Live now', to: '/doctor' },
+    { title: 'Patient history', text: 'Previous visits and notes, shown on the doctor screen for the current patient.', status: 'Live now', to: '/doctor' },
   ],
 };
 

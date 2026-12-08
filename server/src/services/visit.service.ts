@@ -33,9 +33,8 @@ const TIMESTAMP_FIELD: Partial<Record<VisitStatus, 'calledAt' | 'startedAt' | 'c
   done: 'completedAt',
 };
 
-// PHASE 2 ONLY: so the receptionist can try the whole flow before the doctor screen exists.
-// In Phase 4 change CAN_MOVE_FORWARD to ['doctor'] (the plan says only doctors call, start and finish).
-const CAN_MOVE_FORWARD: Role[] = ['admin', 'receptionist', 'doctor'];
+// Only doctors call, start and finish (Phase 4). The doctor must also own the visit (checked in changeStatus).
+const CAN_MOVE_FORWARD: Role[] = ['doctor'];
 const CAN_CANCEL_OR_NO_SHOW: Role[] = ['admin', 'receptionist', 'doctor'];
 
 const ACTIVE_STATUSES: VisitStatus[] = ['waiting', 'called', 'in_consultation'];
@@ -195,5 +194,43 @@ export async function changeStatus(auth: Auth, visitId: string, to: Exclude<Visi
   if (!updated) throw new AppError(409, 'This token was just changed by someone else. Please refresh.');
 
   await notifyVisitChanged(updated);
+  return (await toVisitDtos(clinicId, [updated], role))[0];
+}
+
+/**
+ * "Call next": the doctor's lowest waiting token of today becomes "called".
+ * It is ONE atomic database step, so two clicks at the same moment can never call the same patient.
+ * It uses the same notifyVisitChanged as every other status change, so live screens update.
+ */
+export async function callNext(auth: Auth) {
+  const { clinicId, userId, role } = auth;
+  if (role !== 'doctor') throw new AppError(403, 'Forbidden');
+
+  const called = await Visit.findOneAndUpdate(
+    { clinicId, doctorId: new Types.ObjectId(userId), date: todayString(), status: 'waiting' },
+    { $set: { status: 'called', calledAt: new Date() } },
+    { new: true, sort: { tokenNumber: 1 } }
+  );
+  if (!called) throw new AppError(404, 'No patients are waiting');
+
+  await notifyVisitChanged(called);
+  return (await toVisitDtos(clinicId, [called], role))[0];
+}
+
+/**
+ * Medical notes: only the visit's own doctor may write them.
+ * No socket event: notes do not change anybody's position, and patients never see notes.
+ */
+export async function updateNotes(auth: Auth, visitId: string, notes: string) {
+  const { clinicId, userId, role } = auth;
+  if (role !== 'doctor') throw new AppError(403, 'Forbidden');
+
+  if (!isObjectId(visitId)) throw new AppError(404, 'Token not found');
+  const visit = await Visit.findOne({ _id: visitId, clinicId });
+  if (!visit) throw new AppError(404, 'Token not found');
+  if (String(visit.doctorId) !== userId) throw new AppError(403, 'Forbidden');
+
+  const updated = await Visit.findOneAndUpdate({ _id: visit._id, clinicId }, { $set: { notes } }, { new: true });
+  if (!updated) throw new AppError(404, 'Token not found');
   return (await toVisitDtos(clinicId, [updated], role))[0];
 }

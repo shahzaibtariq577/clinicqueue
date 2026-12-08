@@ -7,19 +7,18 @@ import { Doctor, Patient, Visit, VisitStatus } from '../types';
 
 type NextStatus = Exclude<VisitStatus, 'waiting'>;
 
-// Which buttons to show for each status.
+// Which buttons to show for each status. Only doctors call, start and finish (on their own screen),
+// so the receptionist and admin only get Cancel and No-show here.
 const ACTIONS: Record<VisitStatus, { to: NextStatus; label: string; style: string }[]> = {
   waiting: [
-    { to: 'called', label: 'Call', style: '' },
     { to: 'no_show', label: 'No-show', style: 'secondary' },
     { to: 'cancelled', label: 'Cancel', style: 'danger' },
   ],
   called: [
-    { to: 'in_consultation', label: 'Start', style: '' },
     { to: 'no_show', label: 'No-show', style: 'secondary' },
     { to: 'cancelled', label: 'Cancel', style: 'danger' },
   ],
-  in_consultation: [{ to: 'done', label: 'Finish', style: '' }],
+  in_consultation: [],
   done: [],
   no_show: [],
   cancelled: [],
@@ -164,7 +163,7 @@ export default function Queue() {
     <div className="page">
       <Link className="back-link" to="/">← Back to dashboard</Link>
       <h1>Tokens and queue</h1>
-      <p className="muted">Create a token for a patient, then move it along as the patient is seen.</p>
+      <p className="muted">Create a token for a patient. The doctor calls, starts and finishes each patient on the doctor screen.</p>
 
       <div className="card mt">
         <h2>Create a token</h2>
