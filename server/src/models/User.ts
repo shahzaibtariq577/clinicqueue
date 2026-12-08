@@ -1,0 +1,42 @@
+import { Schema, Types, model } from 'mongoose';
+
+export const ROLES = ['admin', 'receptionist', 'doctor'] as const;
+export type Role = (typeof ROLES)[number];
+
+const userSchema = new Schema(
+  {
+    clinicId: { type: Schema.Types.ObjectId, ref: 'Clinic', required: true, index: true },
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true, select: false },
+    role: { type: String, enum: ROLES, required: true },
+    isActive: { type: Boolean, default: true },
+    speciality: { type: String, trim: true },
+  },
+  { timestamps: true }
+);
+
+export const User = model('User', userSchema);
+
+interface PublicUserSource {
+  _id: Types.ObjectId;
+  clinicId: Types.ObjectId;
+  name: string;
+  email: string;
+  role: string;
+  isActive: boolean;
+  speciality?: string | null;
+}
+
+/** The only shape of a user that ever leaves the API. Never includes passwordHash. */
+export function toPublicUser(u: PublicUserSource) {
+  return {
+    id: u._id.toString(),
+    clinicId: u.clinicId.toString(),
+    name: u.name,
+    email: u.email,
+    role: u.role,
+    isActive: u.isActive,
+    speciality: u.speciality ?? null,
+  };
+}

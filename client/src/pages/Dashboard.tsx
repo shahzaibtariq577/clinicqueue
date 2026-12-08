@@ -1,0 +1,66 @@
+import { Role, useAuth } from '../AuthContext';
+import StaffPanel from '../components/StaffPanel';
+
+interface Feature {
+  title: string;
+  text: string;
+  status: string; // "Live now" or "Coming in Phase X"
+}
+
+// What each role is allowed to see. This is the "three roles see different things" part.
+const FEATURES: Record<Role, Feature[]> = {
+  admin: [
+    { title: 'Staff accounts', text: 'Add and deactivate doctors and receptionists.', status: 'Live now' },
+    { title: 'Reports', text: 'Patients seen, average wait, no-shows.', status: 'Coming in Phase 5' },
+    { title: 'Clinic settings', text: 'Default consultation time and clinic details.', status: 'Coming later' },
+  ],
+  receptionist: [
+    { title: 'Patients', text: 'Search, add and edit patient records.', status: 'Coming in Phase 2' },
+    { title: 'Tokens and queue', text: 'Create tokens and manage today\'s queue.', status: 'Coming in Phase 2' },
+    { title: 'Send on WhatsApp', text: 'Send the live tracking link to a patient.', status: 'Coming in Phase 5' },
+  ],
+  doctor: [
+    { title: 'Doctor screen', text: 'Call next, start, finish and add notes.', status: 'Coming in Phase 4' },
+    { title: 'Patient history', text: 'Previous visits and notes for the current patient.', status: 'Coming in Phase 4' },
+  ],
+};
+
+export default function Dashboard() {
+  const { user, clinic, logout } = useAuth();
+  if (!user) return null;
+
+  return (
+    <>
+      <div className="topbar">
+        <div className="brand">ClinicQueue{clinic ? ` · ${clinic.name}` : ''}</div>
+        <div className="who">
+          <span>{user.name}</span>
+          <span className={`badge ${user.role}`}>{user.role}</span>
+          <button className="small secondary" onClick={logout}>Log out</button>
+        </div>
+      </div>
+
+      <div className="page">
+        <h1>Welcome, {user.name}</h1>
+        <p className="muted">
+          You are logged in as <strong>{user.role}</strong>. This page only shows what a {user.role} can use.
+        </p>
+
+        <div className="grid">
+          {FEATURES[user.role].map((f) => {
+            const live = f.status === 'Live now';
+            return (
+              <div key={f.title} className={`card feature ${live ? 'live' : ''}`}>
+                <h3>{f.title}</h3>
+                <p className="muted">{f.text}</p>
+                <span className={`tag ${live ? 'live' : 'soon'}`}>{f.status}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        {user.role === 'admin' && <StaffPanel currentUserId={user.id} />}
+      </div>
+    </>
+  );
+}
