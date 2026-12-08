@@ -1,0 +1,35 @@
+import { z } from 'zod';
+import { GENDERS } from '../models/Patient';
+import { isValidPhone, normalizePhone } from '../utils/phone';
+
+const name = z.string().trim().min(2, 'Name is too short').max(100, 'Name is too long');
+const phone = z
+  .string()
+  .trim()
+  .transform(normalizePhone)
+  .refine(isValidPhone, 'Enter a valid phone number');
+const age = z.number().int().min(0).max(120);
+const gender = z.enum(GENDERS);
+
+export const createPatientSchema = z.object({
+  name,
+  phone,
+  age: age.optional(),
+  gender: gender.optional(),
+});
+
+export const updatePatientSchema = z
+  .object({
+    name: name.optional(),
+    phone: phone.optional(),
+    age: age.optional(),
+    gender: gender.optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, 'Nothing to update');
+
+export const listPatientsQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+});
+
+export type CreatePatientInput = z.infer<typeof createPatientSchema>;
+export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;

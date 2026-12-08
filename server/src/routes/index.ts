@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import authRoutes from './auth.routes';
+import doctorRoutes from './doctor.routes';
+import patientRoutes from './patient.routes';
 import userRoutes from './user.routes';
+import visitRoutes from './visit.routes';
 
 const router = Router();
 
@@ -9,5 +12,8 @@ router.get('/health', (_req, res) => {
 });
 router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
+router.use('/doctors', doctorRoutes);
+router.use('/patients', patientRoutes);
+router.use('/visits', visitRoutes);
 
 export default router;
