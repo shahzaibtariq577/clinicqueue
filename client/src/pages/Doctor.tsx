@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { formatPhone, STATUS_LABEL } from '../format';
 import { connectStaffSocket } from '../socket';
 import { Visit, VisitStatus } from '../types';
 import '../doctor.css';
+import { PageHeader } from '../ui';
 
 // The server adds "notes" for doctors (never for receptionists).
 type DoctorVisit = Visit & { notes?: string };
@@ -163,8 +163,7 @@ export default function Doctor() {
 
   return (
     <div className="page">
-      <Link className="back-link" to="/">← Back to dashboard</Link>
-      <h1>Doctor screen</h1>
+      <PageHeader title="Doctor screen" />
       <p className="muted">
         {live ? 'Live' : 'Reconnecting...'}
         <button type="button" className="small secondary" onClick={() => loadVisits()} style={{ marginLeft: 8 }}>

@@ -9,6 +9,7 @@ import Queue from './pages/Queue';
 import Register from './pages/Register';
 import Reports from './pages/Reports';
 import Track from './pages/Track';
+import { AppShell } from './ui';
 
 function Protected({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -38,23 +39,14 @@ export default function App() {
       <Route path="/t/:trackingId" element={<Track />} />
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
       <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
-      <Route path="/" element={<Protected><Dashboard /></Protected>} />
-      <Route
-        path="/patients"
-        element={<Protected><RoleOnly roles={['admin', 'receptionist']}><Patients /></RoleOnly></Protected>}
-      />
-      <Route
-        path="/queue"
-        element={<Protected><RoleOnly roles={['admin', 'receptionist']}><Queue /></RoleOnly></Protected>}
-      />
-      <Route
-        path="/doctor"
-        element={<Protected><RoleOnly roles={['doctor']}><Doctor /></RoleOnly></Protected>}
-      />
-      <Route
-        path="/reports"
-        element={<Protected><RoleOnly roles={['admin']}><Reports /></RoleOnly></Protected>}
-      />
+      {/* Everything below is for logged-in staff and sits inside the sidebar + top bar. */}
+      <Route element={<Protected><AppShell /></Protected>}>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/patients" element={<RoleOnly roles={['admin', 'receptionist']}><Patients /></RoleOnly>} />
+        <Route path="/queue" element={<RoleOnly roles={['admin', 'receptionist']}><Queue /></RoleOnly>} />
+        <Route path="/doctor" element={<RoleOnly roles={['doctor']}><Doctor /></RoleOnly>} />
+        <Route path="/reports" element={<RoleOnly roles={['admin']}><Reports /></RoleOnly>} />
+      </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

@@ -1,8 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { formatPhone } from '../format';
 import { Patient } from '../types';
+import { PageHeader } from '../ui';
 
 const emptyForm = { name: '', phone: '', age: '', gender: '' };
 
@@ -92,9 +92,7 @@ export default function Patients() {
 
   return (
     <div className="page">
-      <Link className="back-link" to="/">← Back to dashboard</Link>
-      <h1>Patients</h1>
-      <p className="muted">Search first. If the patient is already saved, you do not need to add them again.</p>
+      <PageHeader title="Patients" subtitle="Search first. If the patient is already saved, you do not need to add them again." />
 
       <div className="card mt">
         <h2>{editingId ? 'Edit patient' : 'Add a new patient'}</h2>

@@ -5,6 +5,7 @@ import { formatPhone, isWhatsAppPhone, STATUS_LABEL, whatsappLink } from '../for
 import { connectStaffSocket } from '../socket';
 import { Doctor, Patient, Visit, VisitStatus } from '../types';
 import '../phase5.css';
+import { PageHeader } from '../ui';
 
 type NextStatus = Exclude<VisitStatus, 'waiting'>;
 
@@ -171,9 +172,7 @@ export default function Queue() {
 
   return (
     <div className="page">
-      <Link className="back-link" to="/">← Back to dashboard</Link>
-      <h1>Tokens and queue</h1>
-      <p className="muted">Create a token for a patient. The doctor calls, starts and finishes each patient on the doctor screen.</p>
+      <PageHeader title="Tokens and queue" subtitle="Create a token for a patient. The doctor calls, starts and finishes each patient on the doctor screen." />
 
       <div className="card mt">
         <h2>Create a token</h2>

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Role, useAuth } from '../AuthContext';
 import StaffPanel from '../components/StaffPanel';
+import { PageHeader } from '../ui';
 
 interface Feature {
   title: string;
@@ -16,7 +17,6 @@ const FEATURES: Record<Role, Feature[]> = {
     { title: 'Reports', text: 'Patients seen, average wait, no-shows.', status: 'Live now', to: '/reports' },
     { title: 'Patients', text: 'Search, add and edit patient records.', status: 'Live now', to: '/patients' },
     { title: 'Tokens and queue', text: 'Create tokens and manage today\'s queue.', status: 'Live now', to: '/queue' },
-    { title: 'Clinic settings', text: 'Default consultation time and clinic details.', status: 'Coming later' },
   ],
   receptionist: [
     { title: 'Patients', text: 'Search, add and edit patient records.', status: 'Live now', to: '/patients' },
@@ -30,26 +30,17 @@ const FEATURES: Record<Role, Feature[]> = {
 };
 
 export default function Dashboard() {
-  const { user, clinic, logout } = useAuth();
+  const { user } = useAuth();
   if (!user) return null;
   const article = user.role === 'admin' ? 'an' : 'a';
 
   return (
     <>
-      <div className="topbar">
-        <div className="brand">ClinicQueue{clinic ? ` · ${clinic.name}` : ''}</div>
-        <div className="who">
-          <span>{user.name}</span>
-          <span className={`badge ${user.role}`}>{user.role}</span>
-          <button className="small secondary" onClick={logout}>Log out</button>
-        </div>
-      </div>
-
       <div className="page">
-        <h1>Welcome, {user.name}</h1>
-        <p className="muted">
-          You are logged in as <strong>{user.role}</strong>. This page only shows what {article} {user.role} can use.
-        </p>
+        <PageHeader
+          title={`Welcome, ${user.name}`}
+          subtitle={`You are logged in as ${article} ${user.role}. This page only shows what ${article} ${user.role} can use.`}
+        />
 
         <div className="grid">
           {FEATURES[user.role].map((f) => {

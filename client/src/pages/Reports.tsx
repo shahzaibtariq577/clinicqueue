@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../api';
 import DayVisits from '../components/DayVisits';
 import { StatusFilter } from '../dayView';
 import '../reports.css';
+import { PageHeader } from '../ui';
 
 interface DayStats {
   totalTokens: number;
@@ -78,9 +78,9 @@ export default function Reports() {
 
   return (
     <div className="page">
-      <Link className="back-link" to="/">← Back to dashboard</Link>
-      <h1 className="no-print">Daily report</h1>
-      <p className="muted no-print">Patients seen, no-shows, cancelled tokens and average times for one day.</p>
+      <div className="no-print">
+        <PageHeader title="Daily report" subtitle="Patients seen, no-shows, cancelled tokens and average times for one day." />
+      </div>
 
       <div className="report-date no-print">
         <label htmlFor="report-date">Date</label>
