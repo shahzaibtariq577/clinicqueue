@@ -21,3 +21,20 @@
 .range-bar .field input { width: auto; }
 .range-bar .range-actions { display: flex; gap: 8px; padding-bottom: 2px; }
 .range-note { margin: 0 0 12px; }
+
+/* ---------- Phase 5: Login / Register ---------- */
+.auth-page { background: var(--bg); align-items: flex-start; padding-top: max(24px, 8vh); }
+.auth-card { padding: 24px; }
+.auth-card.wide { max-width: 520px; }
+.auth-card h1 { margin: 4px 0 4px; }
+.auth-brand { font-size: 18px; font-weight: 600; color: var(--navy); }
+.auth-brand b { color: var(--blue); }
+.auth-card form { margin-top: 16px; }
+.auth-card .link-row { margin-top: 16px; text-align: center; }
+.form-group { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px 14px; margin: 0 0 14px; min-width: 0; }
+.form-group legend { padding: 0 6px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.password-input { position: relative; }
+.password-input input { padding-right: 64px; }
+.password-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); padding: 4px 10px; font-size: 13px; background: transparent; color: var(--blue); border: 0; }
+.password-toggle:hover { background: var(--neutral-soft); }
+@media (max-width: 480px) { .auth-card { padding: 16px; } .form-group { padding: 10px; } }

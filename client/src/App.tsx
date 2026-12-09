@@ -11,18 +11,18 @@ import Register from './pages/Register';
 import Reports from './pages/Reports';
 import Staff from './pages/Staff';
 import Track from './pages/Track';
-import { AppShell } from './ui';
+import { AppShell, LoadingSkeleton } from './ui';
 
 function Protected({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) return <div className="center-page">Loading...</div>;
+  if (loading) return <div className="center-page"><div className="auth-card"><LoadingSkeleton lines={3} /></div></div>;
   if (!user) return <Navigate to="/login" replace />;
   return <>{children}</>;
 }
 
 function GuestOnly({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) return <div className="center-page">Loading...</div>;
+  if (loading) return <div className="center-page"><div className="auth-card"><LoadingSkeleton lines={3} /></div></div>;
   if (user) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
