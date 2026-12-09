@@ -31,5 +31,13 @@ export const listPatientsQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
 });
 
+// Query for GET /patients/:id/history. Page numbers start at 1.
+export const historyQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(20),
+  // "mine" = only the logged-in doctor's own visits (default for doctors). "all" = every doctor in the clinic.
+  scope: z.enum(['mine', 'all']).optional(),
+});
+
 export type CreatePatientInput = z.infer<typeof createPatientSchema>;
 export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;

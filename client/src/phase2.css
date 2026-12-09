@@ -33,4 +33,12 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--da
 }
 
 /* The old message classes (.success / .error) also matched the stat-card tones; undo that. */
-.stat-card.success, .stat-card.warning, .stat-card.danger { margin-top: 0; background: var(--surface); color: var(--text); font-size: inherit; }
+.stat-card.success, .stat-card.warning, .stat-card.danger { margin-top: 0; background: var(--surface); color: var(--text); font-size: inherit; padding: 12px 16px; border: 1px solid var(--border); border-left-width: 3px; }
+.stat-card.success { border-left-color: var(--success); }
+.stat-card.warning { border-left-color: var(--warning); }
+.stat-card.danger { border-left-color: var(--danger); }
+
+/* Same clash for toasts: the old .success / .error message look must not repaint them. */
+.toast.success, .toast.error { margin-top: 0; background: var(--navy); color: #fff; border-top: 0; border-right: 0; border-bottom: 0; padding: 10px 12px; }
+.toast.success { border-left: 4px solid var(--success); }
+.toast.error { border-left: 4px solid var(--danger); }

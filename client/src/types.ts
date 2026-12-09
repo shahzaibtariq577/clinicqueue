@@ -31,4 +31,29 @@ export interface Visit {
   completedAt: string | null;
   patient: { id: string; name: string; phone: string; age: number | null; gender: Gender | null } | null;
   doctor: { id: string; name: string } | null;
+  /** Only sent to doctors (never to the receptionist). */
+  notes?: string;
+}
+
+// One finished visit from GET /patients/:id/history (doctor and admin only).
+export interface HistoryEntry {
+  id: string;
+  date: string; // "YYYY-MM-DD" (clinic time)
+  tokenNumber: number;
+  startedAt: string | null;
+  completedAt: string | null;
+  doctor: { id: string; name: string };
+  notes: string;
+}
+
+export interface HistoryResponse {
+  history: HistoryEntry[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  /** "mine" = only the logged-in doctor's visits. "all" = every doctor in the clinic. */
+  scope: 'mine' | 'all';
+  /** For a doctor: how many finished visits belong to other doctors (a number only, no notes). */
+  otherDoctorsVisits: number;
 }

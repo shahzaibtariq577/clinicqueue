@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Role, useAuth } from '../AuthContext';
+import { useAuth } from '../AuthContext';
 import StaffPanel from '../components/StaffPanel';
+import DoctorDashboard from './DoctorDashboard';
 import ReceptionDashboard from './ReceptionDashboard';
 import { PageHeader } from '../ui';
 
@@ -12,20 +13,13 @@ interface Feature {
 }
 
 // What each role is allowed to see. This is the "three roles see different things" part.
-const FEATURES: Record<Role, Feature[]> = {
+// (The receptionist and the doctor have their own dashboard pages.)
+const FEATURES: Record<'admin', Feature[]> = {
   admin: [
     { title: 'Staff accounts', text: 'Add and deactivate doctors and receptionists.', status: 'Live now' },
     { title: 'Reports', text: 'Patients seen, average wait, no-shows.', status: 'Live now', to: '/reports' },
     { title: 'Patients', text: 'Search, add and edit patient records.', status: 'Live now', to: '/patients' },
     { title: 'Tokens and queue', text: 'Create tokens and manage today\'s queue.', status: 'Live now', to: '/queue' },
-  ],
-  receptionist: [
-    { title: 'Patients', text: 'Search, add and edit patient records.', status: 'Live now', to: '/patients' },
-    { title: 'Tokens and queue', text: 'Create tokens and manage today\'s queue.', status: 'Live now', to: '/queue' },
-  ],
-  doctor: [
-    { title: 'Doctor screen', text: 'Call next, start, finish and add notes.', status: 'Live now', to: '/doctor' },
-    { title: 'Patient history', text: 'Previous visits and notes, shown on the doctor screen for the current patient.', status: 'Live now', to: '/doctor' },
   ],
 };
 
@@ -33,18 +27,18 @@ export default function Dashboard() {
   const { user } = useAuth();
   if (!user) return null;
   if (user.role === 'receptionist') return <ReceptionDashboard />;
-  const article = user.role === 'admin' ? 'an' : 'a';
+  if (user.role === 'doctor') return <DoctorDashboard />;
 
   return (
     <>
       <div className="page">
         <PageHeader
           title={`Welcome, ${user.name}`}
-          subtitle={`You are logged in as ${article} ${user.role}. This page only shows what ${article} ${user.role} can use.`}
+          subtitle="You are logged in as an admin. This page only shows what an admin can use."
         />
 
         <div className="grid">
-          {FEATURES[user.role].map((f) => {
+          {FEATURES.admin.map((f) => {
             const live = f.status === 'Live now';
             return (
               <div key={f.title} className={`card feature ${live ? 'live' : ''}`}>

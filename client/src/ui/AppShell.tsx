@@ -8,6 +8,7 @@ interface NavItem {
   label: string;
   icon: IconName;
   to?: string; // missing = not available yet (shown disabled, never clickable)
+  end?: boolean; // highlight only on this exact path (needed when another item lives below it)
   note?: string;
 }
 
@@ -27,7 +28,8 @@ const NAV: Record<Role, NavItem[]> = {
   ],
   doctor: [
     { label: 'Overview', icon: 'home', to: '/' },
-    { label: 'Live Queue', icon: 'pulse', to: '/doctor' },
+    { label: 'Live Queue', icon: 'pulse', to: '/doctor', end: true },
+    { label: 'Patient History', icon: 'history', to: '/doctor/history' },
   ],
 };
 
@@ -94,7 +96,7 @@ export default function AppShell() {
             {NAV[user.role].map((item) => (
               <li key={item.label}>
                 {item.to ? (
-                  <NavLink to={item.to} end={item.to === '/'} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                  <NavLink to={item.to} end={item.end || item.to === '/'} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
                     <Icon name={item.icon} />
                     <span>{item.label}</span>
                   </NavLink>

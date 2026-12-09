@@ -60,3 +60,24 @@ export function formatWait(minutes: number | null): string {
   if (minutes < 60) return `${minutes} min`;
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
+
+/** "2026-12-09" -> "Wed, 09 Dec 2026". The date is already clinic time, so no time-zone shift is applied. */
+export function formatDay(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  if (!y || !m || !d) return day;
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', {
+    weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC',
+  });
+}
+
+/** A date-time like a patient's registration time, shown as a clinic-time date: "09 Dec 2026". */
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: CLINIC_TZ });
+}
+
+/** Minutes between two moments, as "12 min". Returns "-" when either is missing. */
+export function formatSpan(from: string | null | undefined, to: string | null | undefined): string {
+  if (!from || !to) return '-';
+  const minutes = Math.max(0, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60000));
+  return formatWait(minutes);
+}

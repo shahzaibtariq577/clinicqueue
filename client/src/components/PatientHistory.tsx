@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { formatPhone } from '../format';
 import { formatClock } from '../dayView';
+import { Pagination } from '../ui';
 
 // One finished visit from GET /patients/:id/history (doctor and admin only).
 interface HistoryEntry {
@@ -14,6 +15,13 @@ interface HistoryEntry {
   notes: string;
 }
 
+interface HistoryPage {
+  history: HistoryEntry[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
 export interface PatientSummary {
   id: string;
   name: string;
@@ -24,24 +32,25 @@ export interface PatientSummary {
 
 /**
  * A pop-up for the admin: one patient's finished visits with the doctor's notes.
- * Uses GET /patients/:id/history (newest first, latest 20 finished visits).
+ * Uses GET /patients/:id/history (newest first, 20 finished visits per page).
  */
 export default function PatientHistory({ patient, onClose }: { patient: PatientSummary; onClose: () => void }) {
-  const [history, setHistory] = useState<HistoryEntry[] | null>(null);
+  const [data, setData] = useState<HistoryPage | null>(null);
+  const [page, setPage] = useState(1);
   const [error, setError] = useState('');
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setHistory(null);
+    setData(null);
     setError('');
-    api<{ history: HistoryEntry[] }>(`/patients/${patient.id}/history`)
-      .then((data) => !cancelled && setHistory(data.history))
+    api<HistoryPage>(`/patients/${patient.id}/history?page=${page}`)
+      .then((d) => !cancelled && setData(d))
       .catch((err) => !cancelled && setError(err instanceof Error ? err.message : 'Could not load the history'));
     return () => {
       cancelled = true;
     };
-  }, [patient.id]);
+  }, [patient.id, page]);
 
   // Escape closes the pop-up; the Close button gets the focus when it opens.
   useEffect(() => {
@@ -76,13 +85,13 @@ export default function PatientHistory({ patient, onClose }: { patient: PatientS
         </div>
 
         {error && <div className="error">{error}</div>}
-        {!history && !error && <p className="muted">Loading...</p>}
-        {history && history.length === 0 && <p className="muted">This patient has no finished visits yet.</p>}
+        {!data && !error && <p className="muted">Loading...</p>}
+        {data && data.history.length === 0 && <p className="muted">This patient has no finished visits yet.</p>}
 
-        {history && history.length > 0 && (
+        {data && data.history.length > 0 && (
           <>
             <ul className="history-list">
-              {history.map((h) => (
+              {data.history.map((h) => (
                 <li key={h.id}>
                   <div className="history-top">
                     <b>{h.date}</b>
@@ -100,7 +109,7 @@ export default function PatientHistory({ patient, onClose }: { patient: PatientS
                 </li>
               ))}
             </ul>
-            {history.length === 20 && <p className="muted">Showing the latest 20 finished visits.</p>}
+            <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={setPage} />
           </>
         )}
       </div>
