@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import DayVisits from '../components/DayVisits';
+import { StatusFilter } from '../dayView';
 import '../reports.css';
 
 interface DayStats {
@@ -30,6 +32,12 @@ export default function Reports() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
+  // Phase 5c: which doctor / status the patient list below shows
+  const [doctorId, setDoctorId] = useState('');
+  const [status, setStatus] = useState<StatusFilter>('all');
+  const [reloadKey, setReloadKey] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -48,15 +56,33 @@ export default function Reports() {
     load();
   }, [load]);
 
+  // A new day starts with a clean filter.
+  useEffect(() => {
+    setDoctorId('');
+    setStatus('all');
+  }, [date]);
+
+  const refresh = () => {
+    load();
+    setReloadKey((k) => k + 1);
+  };
+
+  // Clicking a doctor in the totals shows the patients that doctor saw.
+  const showDoctor = (id: string) => {
+    setDoctorId(id);
+    setStatus(id ? 'seen' : 'all');
+    listRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  };
+
   const t = report?.total;
 
   return (
     <div className="page">
       <Link className="back-link" to="/">← Back to dashboard</Link>
-      <h1>Daily report</h1>
-      <p className="muted">Patients seen, no-shows, cancelled tokens and average times for one day.</p>
+      <h1 className="no-print">Daily report</h1>
+      <p className="muted no-print">Patients seen, no-shows, cancelled tokens and average times for one day.</p>
 
-      <div className="report-date">
+      <div className="report-date no-print">
         <label htmlFor="report-date">Date</label>
         <input
           id="report-date"
@@ -66,7 +92,7 @@ export default function Reports() {
           onChange={(e) => e.target.value && setDate(e.target.value)}
         />
         <button type="button" className="small secondary" onClick={() => setDate(todayInPakistan())}>Today</button>
-        <button type="button" className="small secondary" onClick={load}>Refresh</button>
+        <button type="button" className="small secondary" onClick={refresh}>Refresh</button>
       </div>
 
       {error && <div className="error">{error}</div>}
@@ -78,7 +104,7 @@ export default function Reports() {
             <p className="muted">No tokens were made on {report.date}.</p>
           ) : (
             <>
-              <div className="report-cards">
+              <div className="report-cards no-print">
                 <div className="stat"><b>{t.seen}</b><span>Patients seen</span></div>
                 <div className="stat"><b>{t.noShow}</b><span>No-shows</span></div>
                 <div className="stat"><b>{t.cancelled}</b><span>Cancelled</span></div>
@@ -102,8 +128,12 @@ export default function Reports() {
                   </thead>
                   <tbody>
                     {report.doctors.map((d) => (
-                      <tr key={d.doctorId}>
-                        <td>{d.name}</td>
+                      <tr key={d.doctorId} className={doctorId === d.doctorId ? 'report-row-active' : ''}>
+                        <td>
+                          <button type="button" className="link-btn" onClick={() => showDoctor(d.doctorId)}>
+                            {d.name}
+                          </button>
+                        </td>
                         <td>{d.totalTokens}</td>
                         <td>{d.seen}</td>
                         <td>{d.noShow}</td>
@@ -113,8 +143,12 @@ export default function Reports() {
                         <td>{minutes(d.avgConsultMinutes)}</td>
                       </tr>
                     ))}
-                    <tr className="report-total">
-                      <td>All doctors</td>
+                    <tr className={`report-total ${doctorId === '' && status === 'all' ? 'report-row-active' : ''}`}>
+                      <td>
+                        <button type="button" className="link-btn" onClick={() => showDoctor('')}>
+                          All doctors
+                        </button>
+                      </td>
                       <td>{t.totalTokens}</td>
                       <td>{t.seen}</td>
                       <td>{t.noShow}</td>
@@ -126,7 +160,22 @@ export default function Reports() {
                   </tbody>
                 </table>
               </div>
-              <p className="muted">Average wait = from token creation until the doctor calls the patient.</p>
+              <p className="muted report-note">
+                Average wait = from token creation until the doctor calls the patient. Click a doctor's name to see the
+                patients they saw.
+              </p>
+
+              <div ref={listRef}>
+                <DayVisits
+                  date={report.date}
+                  doctors={report.doctors}
+                  doctorId={doctorId}
+                  status={status}
+                  reloadKey={reloadKey}
+                  onDoctorChange={setDoctorId}
+                  onStatusChange={setStatus}
+                />
+              </div>
             </>
           )}
         </>

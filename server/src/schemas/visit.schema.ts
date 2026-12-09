@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { VISIT_STATUSES } from '../models/Visit';
+import { isRealDay } from '../utils/date';
 import { OBJECT_ID_REGEX } from '../utils/objectId';
 
 const objectId = z.string().regex(OBJECT_ID_REGEX, 'Invalid id');
@@ -23,6 +24,7 @@ export const listVisitsQuerySchema = z.object({
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must look like 2026-12-08')
+    .refine(isRealDay, 'That date does not exist')
     .optional(),
   doctorId: objectId.optional(),
   status: z.enum(VISIT_STATUSES).optional(),
