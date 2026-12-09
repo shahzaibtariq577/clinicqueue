@@ -1,13 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { consultMinutes, formatClock, formatDuration, matchesFilter, sortVisits, StatusFilter, STATUS_FILTERS, waitMinutes } from '../dayView';
-import { formatPhone, STATUS_LABEL } from '../format';
+import { formatDay, formatPhone, STATUS_LABEL } from '../format';
 import { Visit } from '../types';
 import PatientHistory, { PatientSummary } from './PatientHistory';
 import '../dayvisits.css';
 
+// Must match MAX_LIST_DAYS on the server (visit.schema.ts).
+const MAX_LIST_DAYS = 31;
+
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+
 interface Props {
-  date: string; // "YYYY-MM-DD"
+  from: string; // "YYYY-MM-DD", first day
+  to: string; // last day (same as from for one day)
   doctors: { doctorId: string; name: string }[]; // doctors who had tokens that day
   doctorId: string; // '' = all doctors
   status: StatusFilter;
@@ -17,19 +24,28 @@ interface Props {
 }
 
 /** Admin only: every token of one day with patient, doctor, times, wait and consultation time. */
-export default function DayVisits({ date, doctors, doctorId, status, reloadKey, onDoctorChange, onStatusChange }: Props) {
+export default function DayVisits({ from, to, doctors, doctorId, status, reloadKey, onDoctorChange, onStatusChange }: Props) {
   const [visits, setVisits] = useState<Visit[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [openPatient, setOpenPatient] = useState<PatientSummary | null>(null);
 
+  const multiDay = from !== to;
+  const tooLong = daysBetween(from, to) > MAX_LIST_DAYS;
+  const period = multiDay ? `${formatDay(from)} to ${formatDay(to)}` : formatDay(from);
+
   // The server filters by day and doctor; the status filter is applied here
   // (so "Still open" can mean waiting + called + in consultation, like the report).
   useEffect(() => {
+    if (tooLong) {
+      setVisits([]);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError('');
-    const qs = `date=${date}${doctorId ? `&doctorId=${doctorId}` : ''}`;
+    const qs = `${multiDay ? `from=${from}&to=${to}` : `date=${from}`}${doctorId ? `&doctorId=${doctorId}` : ''}`;
     api<{ visits: Visit[] }>(`/visits?${qs}`)
       .then((data) => !cancelled && setVisits(data.visits))
       .catch((err) => {
@@ -41,7 +57,7 @@ export default function DayVisits({ date, doctors, doctorId, status, reloadKey, 
     return () => {
       cancelled = true;
     };
-  }, [date, doctorId, reloadKey]);
+  }, [from, to, multiDay, tooLong, doctorId, reloadKey]);
 
   const sorted = useMemo(() => sortVisits(visits), [visits]);
   const shown = useMemo(() => sorted.filter((v) => matchesFilter(v.status, status)), [sorted, status]);
@@ -50,17 +66,29 @@ export default function DayVisits({ date, doctors, doctorId, status, reloadKey, 
   const doctorName = doctors.find((d) => d.doctorId === doctorId)?.name ?? 'All doctors';
   const statusLabel = STATUS_FILTERS.find((f) => f.value === status)?.label ?? 'All';
 
+  if (tooLong) {
+    return (
+      <section className="day-visits">
+        <h2>Patients</h2>
+        <p className="muted">
+          The patient list shows up to {MAX_LIST_DAYS} days at a time. The totals above cover the whole range; pick a
+          shorter range to see the patients.
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section className="day-visits">
       <div className="day-head no-print">
-        <h2>Patients on {date}</h2>
+        <h2>Patients {multiDay ? 'from' : 'on'} {period}</h2>
         <button type="button" className="small secondary" onClick={() => window.print()}>
           Print / save as PDF
         </button>
       </div>
       {/* Only visible on paper */}
       <p className="print-only">
-        Patients on {date} · {doctorName} · {statusLabel}
+        Patients {multiDay ? 'from' : 'on'} {period} · {doctorName} · {statusLabel}
       </p>
 
       <div className="day-filters no-print">
@@ -97,6 +125,7 @@ export default function DayVisits({ date, doctors, doctorId, status, reloadKey, 
           <table className="day-table">
             <thead>
               <tr>
+                {multiDay && <th>Date</th>}
                 <th>Token</th>
                 <th>Patient</th>
                 <th>Doctor</th>
@@ -112,6 +141,7 @@ export default function DayVisits({ date, doctors, doctorId, status, reloadKey, 
             <tbody>
               {shown.map((v) => (
                 <tr key={v.id}>
+                  {multiDay && <td>{v.date}</td>}
                   <td>{v.tokenNumber}</td>
                   <td>
                     {v.patient ? (

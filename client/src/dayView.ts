@@ -65,10 +65,12 @@ export function formatClock(iso: string | null): string {
   });
 }
 
-/** Doctor name (A to Z), then token number. */
+/** Day (oldest first), then doctor name (A to Z), then token number. */
 export function sortVisits(visits: Visit[]): Visit[] {
   return [...visits].sort(
     (a, b) =>
-      (a.doctor?.name ?? '').localeCompare(b.doctor?.name ?? '') || a.tokenNumber - b.tokenNumber
+      a.date.localeCompare(b.date) ||
+      (a.doctor?.name ?? '').localeCompare(b.doctor?.name ?? '') ||
+      a.tokenNumber - b.tokenNumber
   );
 }

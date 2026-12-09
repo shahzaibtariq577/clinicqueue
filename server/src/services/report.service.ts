@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { User } from '../models/User';
 import { Visit } from '../models/Visit';
-import { todayString } from '../utils/date';
+import { daysInRange, todayString } from '../utils/date';
 
 export interface DayStats {
   totalTokens: number; // every token made that day
@@ -14,7 +14,10 @@ export interface DayStats {
 }
 
 export interface DailyReport {
-  date: string;
+  date: string; // first day of the range (kept so older clients still work)
+  from: string; // first day, "YYYY-MM-DD" (clinic time)
+  to: string; // last day, both ends included
+  days: number; // how many calendar days the range covers
   total: DayStats;
   doctors: (DayStats & { doctorId: string; name: string })[];
 }
@@ -50,10 +53,18 @@ function statsOf(rows: Row[]): DayStats {
   };
 }
 
-/** Admin report for one day (default: today). Only this clinic's visits are ever read. */
-export async function dailyReport(clinicId: string, date?: string): Promise<DailyReport> {
-  const day = date ?? todayString();
-  const rows: Row[] = await Visit.find({ clinicId: new Types.ObjectId(clinicId), date: day }).select(
+/**
+ * Admin report for a range of clinic-local days, both ends included (default: today only).
+ * Visit.date is already the clinic-local day, so "YYYY-MM-DD" strings compare correctly
+ * and no time-zone maths is needed. Only this clinic's visits are ever read.
+ */
+export async function dailyReport(clinicId: string, from?: string, to?: string): Promise<DailyReport> {
+  const first = from ?? todayString();
+  const last = to ?? first;
+  const rows: Row[] = await Visit.find({
+    clinicId: new Types.ObjectId(clinicId),
+    date: { $gte: first, $lte: last },
+  }).select(
     'doctorId status createdAt calledAt startedAt completedAt'
   );
 
@@ -69,5 +80,5 @@ export async function dailyReport(clinicId: string, date?: string): Promise<Dail
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  return { date: day, total: statsOf(rows), doctors };
+  return { date: first, from: first, to: last, days: daysInRange(first, last), total: statsOf(rows), doctors };
 }

@@ -13,3 +13,4 @@ export { default as StatCard } from './StatCard';
 export { default as StatusBadge } from './StatusBadge';
 export { ToastProvider, useToast } from './Toast';
 export { default as Drawer } from './Drawer';
+export { default as Modal } from './Modal';

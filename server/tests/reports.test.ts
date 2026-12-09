@@ -160,3 +160,125 @@ describe('GET /api/reports/daily', () => {
     expect(res.body.report.total.totalTokens).toBe(0);
   });
 });
+
+// Phase 4: From / To date range. A day is the clinic-local "YYYY-MM-DD" string stored on every visit.
+describe('GET /api/reports/daily with from / to', () => {
+  /** Makes a done visit and moves it to the given clinic day. */
+  async function doneOn(c: Awaited<ReturnType<typeof clinicWithStaff>>, day: string) {
+    const v = await visitWith(c, ['called', 'in_consultation', 'done']);
+    await Visit.updateOne({ _id: v.id }, { $set: { date: day } });
+    return v;
+  }
+
+  it('adds up every day in the range, both ends included', async () => {
+    const c = await clinicWithStaff();
+    await doneOn(c, '2026-01-04'); // day before: left out
+    await doneOn(c, '2026-01-05'); // first day: counted
+    await doneOn(c, '2026-01-07'); // middle: counted
+    await doneOn(c, '2026-01-09'); // last day: counted
+    await doneOn(c, '2026-01-10'); // day after: left out
+
+    const { report } = (await daily(c.admin.token, '?from=2026-01-05&to=2026-01-09')).body;
+    expect(report.from).toBe('2026-01-05');
+    expect(report.to).toBe('2026-01-09');
+    expect(report.days).toBe(5);
+    expect(report.total.totalTokens).toBe(3);
+    expect(report.total.seen).toBe(3);
+    expect(report.doctors).toHaveLength(1);
+    expect(report.doctors[0].totalTokens).toBe(3);
+  });
+
+  it('treats from = to as exactly one day', async () => {
+    const c = await clinicWithStaff();
+    await doneOn(c, '2026-01-05');
+    await doneOn(c, '2026-01-06');
+    const { report } = (await daily(c.admin.token, '?from=2026-01-05&to=2026-01-05')).body;
+    expect(report.days).toBe(1);
+    expect(report.total.totalTokens).toBe(1);
+  });
+
+  it('uses the single day when only from, or only to, is given', async () => {
+    const c = await clinicWithStaff();
+    await doneOn(c, '2026-01-05');
+    await doneOn(c, '2026-01-06');
+    const a = (await daily(c.admin.token, '?from=2026-01-06')).body.report;
+    expect([a.from, a.to, a.total.totalTokens]).toEqual(['2026-01-06', '2026-01-06', 1]);
+    const b = (await daily(c.admin.token, '?to=2026-01-05')).body.report;
+    expect([b.from, b.to, b.total.totalTokens]).toEqual(['2026-01-05', '2026-01-05', 1]);
+  });
+
+  it('gives all zeros for a range with no tokens (an empty range is not an error)', async () => {
+    const c = await clinicWithStaff();
+    await doneOn(c, '2026-03-01');
+    const res = await daily(c.admin.token, '?from=2026-01-01&to=2026-01-31');
+    expect(res.status).toBe(200);
+    expect(res.body.report.total.totalTokens).toBe(0);
+    expect(res.body.report.total.avgWaitMinutes).toBeNull();
+    expect(res.body.report.doctors).toEqual([]);
+    expect(res.body.report.days).toBe(31);
+  });
+
+  it('still accepts the old ?date= form, and today when nothing is given', async () => {
+    const c = await clinicWithStaff();
+    await doneOn(c, '2026-01-05');
+    const one = (await daily(c.admin.token, '?date=2026-01-05')).body.report;
+    expect([one.date, one.from, one.to, one.days, one.total.totalTokens]).toEqual(['2026-01-05', '2026-01-05', '2026-01-05', 1, 1]);
+    const today = (await daily(c.admin.token)).body.report;
+    expect([today.from, today.to]).toEqual([todayString(), todayString()]);
+  });
+
+  it('handles month, year and leap-day boundaries', async () => {
+    const c = await clinicWithStaff();
+    await doneOn(c, '2023-12-31');
+    await doneOn(c, '2024-01-01');
+    await doneOn(c, '2024-02-29'); // leap day
+    await doneOn(c, '2024-03-01');
+    const year = (await daily(c.admin.token, '?from=2023-12-31&to=2024-01-01')).body.report;
+    expect(year.total.totalTokens).toBe(2);
+    expect(year.days).toBe(2);
+    const feb = (await daily(c.admin.token, '?from=2024-02-28&to=2024-03-01')).body.report;
+    expect(feb.total.totalTokens).toBe(2);
+    expect(feb.days).toBe(3); // 28, 29 and 1 March
+  });
+
+  it('refuses From after To (400)', async () => {
+    const c = await clinicWithStaff();
+    const res = await daily(c.admin.token, '?from=2026-01-09&to=2026-01-05');
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).toMatch(/on or before/i);
+  });
+
+  it('refuses invalid dates in from or to (400)', async () => {
+    const c = await clinicWithStaff();
+    for (const q of [
+      '?from=2026-02-31&to=2026-03-01',
+      '?from=2026-01-01&to=2026-13-01',
+      '?from=today',
+      '?to=1-5-2026',
+      '?from=&to=',
+    ]) {
+      expect((await daily(c.admin.token, q)).status).toBe(400);
+    }
+  });
+
+  it('refuses mixing date with from / to (400)', async () => {
+    const c = await clinicWithStaff();
+    expect((await daily(c.admin.token, '?date=2026-01-05&from=2026-01-01&to=2026-01-05')).status).toBe(400);
+  });
+
+  it('allows exactly 366 days and refuses more (400)', async () => {
+    const c = await clinicWithStaff();
+    expect((await daily(c.admin.token, '?from=2024-01-01&to=2024-12-31')).status).toBe(200); // 366 days (leap year)
+    expect((await daily(c.admin.token, '?from=2024-01-01&to=2025-01-01')).status).toBe(400); // 367 days
+  });
+
+  it('is still admin only, and never mixes clinics', async () => {
+    const mine = await clinicWithStaff();
+    const other = await clinicWithStaff();
+    await doneOn(other, '2026-01-05');
+    expect((await daily(mine.reception.token, '?from=2026-01-01&to=2026-01-31')).status).toBe(403);
+    expect((await daily(mine.doctor.token, '?from=2026-01-01&to=2026-01-31')).status).toBe(403);
+    const { report } = (await daily(mine.admin.token, '?from=2026-01-01&to=2026-01-31')).body;
+    expect(report.total.totalTokens).toBe(0);
+  });
+});

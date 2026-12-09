@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { formatDay } from '../format';
 import DayVisits from '../components/DayVisits';
 import { StatusFilter } from '../dayView';
 import '../reports.css';
-import { PageHeader } from '../ui';
+import { FormField, PageHeader } from '../ui';
 
 interface DayStats {
   totalTokens: number;
@@ -17,6 +18,9 @@ interface DayStats {
 
 interface DailyReport {
   date: string;
+  from: string; // first day of the range, "YYYY-MM-DD" (clinic time)
+  to: string; // last day, both ends included
+  days: number;
   total: DayStats;
   doctors: (DayStats & { doctorId: string; name: string })[];
 }
@@ -26,8 +30,12 @@ const todayInPakistan = () => new Date().toLocaleDateString('en-CA', { timeZone:
 
 const minutes = (m: number | null) => (m === null ? '-' : `${m} min`);
 
+/** Plain-words label for the report period: "Wed, 09 Dec 2026" or "Tue, 01 Dec 2026 to Wed, 09 Dec 2026". */
+const periodLabel = (from: string, to: string) => (from === to ? formatDay(from) : `${formatDay(from)} to ${formatDay(to)}`);
+
 export default function Reports() {
-  const [date, setDate] = useState(todayInPakistan());
+  const [from, setFrom] = useState(todayInPakistan());
+  const [to, setTo] = useState(todayInPakistan());
   const [report, setReport] = useState<DailyReport | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -37,30 +45,50 @@ export default function Reports() {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [reloadKey, setReloadKey] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const requestId = useRef(0); // ignores a slow answer if the dates changed meanwhile
+
+  // The dates must make sense before anything is asked from the server.
+  const missingDate = !from || !to;
+  const orderError = !missingDate && from > to ? 'From date must be on or before the To date.' : '';
+  const rangeError = missingDate ? 'Pick both dates.' : orderError;
 
   const load = useCallback(async () => {
+    if (rangeError) {
+      requestId.current++;
+      setReport(null);
+      setError('');
+      setLoading(false);
+      return;
+    }
+    const mine = ++requestId.current;
     setLoading(true);
     setError('');
     try {
-      const data = await api<{ report: DailyReport }>(`/reports/daily?date=${date}`);
-      setReport(data.report);
+      const data = await api<{ report: DailyReport }>(`/reports/daily?from=${from}&to=${to}`);
+      if (mine === requestId.current) setReport(data.report);
     } catch (err) {
+      if (mine !== requestId.current) return;
       setReport(null);
       setError(err instanceof Error ? err.message : 'Could not load the report');
     } finally {
-      setLoading(false);
+      if (mine === requestId.current) setLoading(false);
     }
-  }, [date]);
+  }, [from, to, rangeError]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  // A new day starts with a clean filter.
+  // A new period starts with a clean filter.
   useEffect(() => {
     setDoctorId('');
     setStatus('all');
-  }, [date]);
+  }, [from, to]);
+
+  const today = () => {
+    setFrom(todayInPakistan());
+    setTo(todayInPakistan());
+  };
 
   const refresh = () => {
     load();
@@ -79,21 +107,25 @@ export default function Reports() {
   return (
     <div className="page">
       <div className="no-print">
-        <PageHeader title="Daily report" subtitle="Patients seen, no-shows, cancelled tokens and average times for one day." />
+        <PageHeader title="Reports" subtitle="Patients seen, no-shows, cancelled tokens and average times for a day or a date range." />
       </div>
 
-      <div className="report-date no-print">
-        <label htmlFor="report-date">Date</label>
-        <input
-          id="report-date"
-          type="date"
-          value={date}
-          max={todayInPakistan()}
-          onChange={(e) => e.target.value && setDate(e.target.value)}
-        />
-        <button type="button" className="small secondary" onClick={() => setDate(todayInPakistan())}>Today</button>
-        <button type="button" className="small secondary" onClick={refresh}>Refresh</button>
+      <div className="range-bar no-print">
+        <FormField label="From date" htmlFor="report-from" error={orderError || undefined}>
+          <input type="date" value={from} max={todayInPakistan()} onChange={(e) => setFrom(e.target.value)} />
+        </FormField>
+        <FormField label="To date" htmlFor="report-to">
+          <input type="date" value={to} max={todayInPakistan()} onChange={(e) => setTo(e.target.value)} />
+        </FormField>
+        <div className="range-actions">
+          <button type="button" className="small secondary" onClick={today}>Today</button>
+          <button type="button" className="small secondary" onClick={refresh} disabled={Boolean(rangeError)}>Refresh</button>
+        </div>
       </div>
+      {missingDate && <div className="error no-print" role="alert">{rangeError}</div>}
+
+      {/* Only visible on paper */}
+      {report && <p className="print-only">Report for {periodLabel(report.from, report.to)}</p>}
 
       {error && <div className="error">{error}</div>}
       {loading && !report && <p className="muted">Loading...</p>}
@@ -101,7 +133,7 @@ export default function Reports() {
       {report && t && (
         <>
           {t.totalTokens === 0 ? (
-            <p className="muted">No tokens were made on {report.date}.</p>
+            <p className="muted">No tokens were made {report.from === report.to ? `on ${formatDay(report.from)}` : `from ${formatDay(report.from)} to ${formatDay(report.to)}`}.</p>
           ) : (
             <>
               <div className="report-cards no-print">
@@ -160,6 +192,7 @@ export default function Reports() {
                   </tbody>
                 </table>
               </div>
+              {report.days > 1 && <p className="muted range-note no-print">Showing {report.days} days combined.</p>}
               <p className="muted report-note">
                 Average wait = from token creation until the doctor calls the patient. Click a doctor's name to see the
                 patients they saw.
@@ -167,7 +200,8 @@ export default function Reports() {
 
               <div ref={listRef}>
                 <DayVisits
-                  date={report.date}
+                  from={report.from}
+                  to={report.to}
                   doctors={report.doctors}
                   doctorId={doctorId}
                   status={status}

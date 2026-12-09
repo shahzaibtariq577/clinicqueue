@@ -9,6 +9,7 @@ import Patients from './pages/Patients';
 import Queue from './pages/Queue';
 import Register from './pages/Register';
 import Reports from './pages/Reports';
+import Staff from './pages/Staff';
 import Track from './pages/Track';
 import { AppShell } from './ui';
 
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="/doctor" element={<RoleOnly roles={['doctor']}><Doctor /></RoleOnly>} />
         <Route path="/doctor/history" element={<RoleOnly roles={['doctor']}><DoctorHistory /></RoleOnly>} />
         <Route path="/reports" element={<RoleOnly roles={['admin']}><Reports /></RoleOnly>} />
+        <Route path="/staff" element={<RoleOnly roles={['admin']}><Staff /></RoleOnly>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

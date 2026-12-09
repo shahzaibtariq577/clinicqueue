@@ -137,13 +137,19 @@ export async function createVisit(auth: Auth, input: CreateVisitInput) {
 export async function listVisits(auth: Auth, query: ListVisitsQuery) {
   const { clinicId, userId, role } = auth;
 
-  const filter: FilterQuery<IVisit> = { clinicId, date: query.date ?? todayString() };
+  // One day (default: today), or a range of clinic-local days with both ends included.
+  const from = query.from ?? query.to;
+  const to = query.to ?? query.from;
+  const filter: FilterQuery<IVisit> = {
+    clinicId,
+    date: from && to ? { $gte: from, $lte: to } : (query.date ?? todayString()),
+  };
   // A doctor only ever sees their own queue, whatever doctorId they ask for.
   if (role === 'doctor') filter.doctorId = new Types.ObjectId(userId);
   else if (query.doctorId) filter.doctorId = new Types.ObjectId(query.doctorId);
   if (query.status) filter.status = query.status;
 
-  const visits = await Visit.find(filter).sort({ doctorId: 1, tokenNumber: 1 });
+  const visits = await Visit.find(filter).sort({ date: 1, doctorId: 1, tokenNumber: 1 });
   return toVisitDtos(clinicId, visits, role);
 }
 

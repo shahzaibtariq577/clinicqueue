@@ -1,0 +1,23 @@
+/* Phase 4 (admin): Staff & Access page, Modal, report date range. Uses the shared design tokens only. */
+
+/* ---------- Modal ---------- */
+.ui-modal-backdrop { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px 16px; overflow-y: auto; background: rgba(16, 43, 80, 0.45); }
+.ui-modal { width: 100%; max-width: 480px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-pop); }
+.ui-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.ui-modal-head h2 { margin: 0; }
+.ui-modal-body { padding: 16px 18px 18px; }
+.form-stack { display: flex; flex-direction: column; gap: 12px; }
+.check-row { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 500; cursor: pointer; }
+.check-row input { width: auto; }
+
+/* ---------- Staff status ---------- */
+.staff-status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.staff-status.active { background: var(--success-soft); color: var(--success-text); }
+.staff-status.inactive { background: var(--neutral-soft); color: var(--muted); }
+
+/* ---------- Reports: From / To ---------- */
+.range-bar { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+.range-bar .field { min-width: 150px; }
+.range-bar .field input { width: auto; }
+.range-bar .range-actions { display: flex; gap: 8px; padding-bottom: 2px; }
+.range-note { margin: 0 0 12px; }

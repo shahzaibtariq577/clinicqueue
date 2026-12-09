@@ -216,3 +216,62 @@ describe("admin day view: GET /api/patients/:id/history", () => {
     expect(JSON.stringify(res.body)).not.toContain('Secret of clinic A');
   });
 });
+
+// Phase 4: the patient list under a report can cover a From / To range.
+describe('admin day view: GET /api/visits with from / to', () => {
+  it('returns every day of the range (both ends), oldest day first', async () => {
+    const c = await clinicWithStaff();
+    await pastVisit(c, { status: 'done', token: 1, date: '2026-01-04' }); // before: left out
+    await pastVisit(c, { status: 'done', token: 2, date: '2026-01-07' });
+    await pastVisit(c, { status: 'done', token: 1, date: '2026-01-05' });
+    await pastVisit(c, { status: 'no_show', token: 1, date: '2026-01-09' });
+    await pastVisit(c, { status: 'done', token: 1, date: '2026-01-10' }); // after: left out
+
+    const res = await listVisits(c.admin.token, '?from=2026-01-05&to=2026-01-09');
+    expect(res.status).toBe(200);
+    expect(res.body.visits.map((v: any) => v.date)).toEqual(['2026-01-05', '2026-01-07', '2026-01-09']);
+  });
+
+  it('still filters by doctor inside a range', async () => {
+    const c = await clinicWithStaff();
+    const second = await createStaff(c.admin.token, 'doctor');
+    await pastVisit(c, { status: 'done', token: 1, date: '2026-01-05' });
+    await pastVisit(c, { status: 'done', token: 1, date: '2026-01-06', doctorId: second.id });
+    const res = await listVisits(c.admin.token, `?from=2026-01-05&to=2026-01-06&doctorId=${second.id}`);
+    expect(res.body.visits).toHaveLength(1);
+    expect(res.body.visits[0].doctor.id).toBe(second.id);
+  });
+
+  it('gives an empty list (not an error) when nothing happened in the range', async () => {
+    const c = await clinicWithStaff();
+    const res = await listVisits(c.admin.token, '?from=2026-01-01&to=2026-01-31');
+    expect(res.status).toBe(200);
+    expect(res.body.visits).toEqual([]);
+  });
+
+  it('refuses From after To, bad dates, date mixed with a range, and ranges over 31 days (400)', async () => {
+    const c = await clinicWithStaff();
+    for (const q of [
+      '?from=2026-01-09&to=2026-01-05',
+      '?from=2026-02-31&to=2026-03-01',
+      '?from=2026-01-01&to=nope',
+      '?date=2026-01-05&from=2026-01-01&to=2026-01-05',
+      '?from=2026-01-01&to=2026-02-01', // 32 days
+    ]) {
+      expect((await listVisits(c.admin.token, q)).status).toBe(400);
+    }
+    expect((await listVisits(c.admin.token, '?from=2026-01-01&to=2026-01-31')).status).toBe(200); // exactly 31 days
+  });
+
+  it('keeps notes away from the receptionist and the other clinic out', async () => {
+    const c = await clinicWithStaff();
+    const other = await clinicWithStaff();
+    await pastVisit(c, { status: 'done', token: 1, date: '2026-01-05', notes: 'secret note' });
+    await pastVisit(other, { status: 'done', token: 1, date: '2026-01-05' });
+    const asReception = await listVisits(c.reception.token, '?from=2026-01-05&to=2026-01-06');
+    expect(asReception.body.visits).toHaveLength(1);
+    expect(JSON.stringify(asReception.body)).not.toContain('secret note');
+    const asAdmin = await listVisits(c.admin.token, '?from=2026-01-05&to=2026-01-06');
+    expect(asAdmin.body.visits).toHaveLength(1);
+  });
+});
