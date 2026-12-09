@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Role, useAuth } from '../AuthContext';
 import StaffPanel from '../components/StaffPanel';
+import ReceptionDashboard from './ReceptionDashboard';
 import { PageHeader } from '../ui';
 
 interface Feature {
@@ -21,7 +22,6 @@ const FEATURES: Record<Role, Feature[]> = {
   receptionist: [
     { title: 'Patients', text: 'Search, add and edit patient records.', status: 'Live now', to: '/patients' },
     { title: 'Tokens and queue', text: 'Create tokens and manage today\'s queue.', status: 'Live now', to: '/queue' },
-    { title: 'Send on WhatsApp', text: 'Send the live tracking link to a patient.', status: 'Live now', to: '/queue' },
   ],
   doctor: [
     { title: 'Doctor screen', text: 'Call next, start, finish and add notes.', status: 'Live now', to: '/doctor' },
@@ -32,6 +32,7 @@ const FEATURES: Record<Role, Feature[]> = {
 export default function Dashboard() {
   const { user } = useAuth();
   if (!user) return null;
+  if (user.role === 'receptionist') return <ReceptionDashboard />;
   const article = user.role === 'admin' ? 'an' : 'a';
 
   return (

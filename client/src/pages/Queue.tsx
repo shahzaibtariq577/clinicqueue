@@ -1,11 +1,11 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
-import { formatPhone, isWhatsAppPhone, STATUS_LABEL, whatsappLink } from '../format';
-import { connectStaffSocket } from '../socket';
+import { formatClock, formatPhone, formatWait, isWhatsAppPhone, STATUS_LABEL, waitMinutes, whatsappLink } from '../format';
+import { useNow, useTodayVisits } from '../hooks/useTodayVisits';
 import { Doctor, Patient, Visit, VisitStatus } from '../types';
 import '../phase5.css';
-import { PageHeader } from '../ui';
+import { Column, ConfirmDialog, DataTable, FormField, PageHeader, StatusBadge, useToast } from '../ui';
 
 type NextStatus = Exclude<VisitStatus, 'waiting'>;
 
@@ -26,13 +26,18 @@ const ACTIONS: Record<VisitStatus, { to: NextStatus; label: string; style: strin
   cancelled: [],
 };
 
+interface Pending { visit: Visit; to: 'no_show' | 'cancelled' }
+interface Created { token: number; patient: string; doctor: string }
+
 export default function Queue() {
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const now = useNow();
+
   const [doctors, setDoctors] = useState<Doctor[]>([]);
-  const [visits, setVisits] = useState<Visit[]>([]);
   const [doctorFilter, setDoctorFilter] = useState('');
-  const [listError, setListError] = useState('');
-  const [live, setLive] = useState(false);
-  const [copiedId, setCopiedId] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const { visits, loading, error: listError, live, lastLoaded, reload } = useTodayVisits(doctorFilter);
 
   // "Create token" form
   const [patientSearch, setPatientSearch] = useState('');
@@ -40,8 +45,12 @@ export default function Queue() {
   const [selected, setSelected] = useState<Patient | null>(null);
   const [doctorId, setDoctorId] = useState('');
   const [formError, setFormError] = useState('');
-  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState<Created | null>(null);
+
+  // Cancel / No-show confirmation
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
 
   // Load the list of doctors once.
   useEffect(() => {
@@ -53,40 +62,18 @@ export default function Queue() {
       .catch((err) => setFormError(err instanceof Error ? err.message : 'Could not load doctors'));
   }, []);
 
-  // Load today's tokens.
-  const loadVisits = useCallback(async () => {
-    try {
-      const qs = doctorFilter ? `?doctorId=${doctorFilter}` : '';
-      const data = await api<{ visits: Visit[] }>(`/visits${qs}`);
-      setVisits(data.visits);
-      setListError('');
-    } catch (err) {
-      setListError(err instanceof Error ? err.message : 'Could not load the queue');
-    }
-  }, [doctorFilter]);
-
-  // Always points to the newest loadVisits, so the socket (opened once) never uses an old filter.
-  const loadRef = useRef(loadVisits);
+  // Coming from the Patients page ("Create token" button): pre-select that patient.
   useEffect(() => {
-    loadRef.current = loadVisits;
-    loadVisits();
-  }, [loadVisits]);
-
-  // Live updates: the server says "queue:updated" and we reload the list.
-  // A slow 60-second reload stays as a safety net in case the connection drops silently.
-  useEffect(() => {
-    const socket = connectStaffSocket();
-    socket.on('connect', () => {
-      setLive(true);
-      loadRef.current(); // catch up on anything missed while offline
-    });
-    socket.on('disconnect', () => setLive(false));
-    socket.on('queue:updated', () => loadRef.current());
-    const fallback = setInterval(() => loadRef.current(), 60000);
-    return () => {
-      clearInterval(fallback);
-      socket.close();
-    };
+    const id = params.get('patientId');
+    if (!id) return;
+    api<{ patient: Patient }>(`/patients/${id}`)
+      .then((d) => setSelected(d.patient))
+      .catch(() => toast.error('Could not find that patient.'))
+      .finally(() => {
+        params.delete('patientId');
+        setParams(params, { replace: true });
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Search patients while the receptionist types.
@@ -113,19 +100,20 @@ export default function Queue() {
 
   const onCreate = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selected || !doctorId) return;
+    if (busy) return;
+    if (!selected) return setFormError('Choose a saved patient from the list first.');
+    if (!doctorId) return setFormError('Choose a doctor.');
     setFormError('');
-    setMessage('');
+    setCreated(null);
     setBusy(true);
     try {
-      const data = await api<{ visit: Visit }>('/visits', {
-        method: 'POST',
-        body: { patientId: selected.id, doctorId },
-      });
-      setMessage(`Token ${data.visit.tokenNumber} was created for ${selected.name}.`);
+      const data = await api<{ visit: Visit }>('/visits', { method: 'POST', body: { patientId: selected.id, doctorId } });
+      const doc = doctors.find((d) => d.id === doctorId);
+      setCreated({ token: data.visit.tokenNumber, patient: selected.name, doctor: doc?.name ?? '' });
+      toast.success(`Token ${data.visit.tokenNumber} created for ${selected.name}.`);
       setSelected(null);
       setPatientSearch('');
-      await loadVisits();
+      await reload();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not create the token');
     } finally {
@@ -148,165 +136,211 @@ export default function Queue() {
   const copyLink = async (v: Visit) => {
     try {
       await navigator.clipboard.writeText(patientLink(v));
-      setCopiedId(v.id);
-      setTimeout(() => setCopiedId(''), 2000);
+      toast.success(`Link for token ${v.tokenNumber} (${v.patient?.name ?? 'patient'}) copied.`);
     } catch {
       // If the browser blocks copying, show the link so it can be copied by hand.
       window.prompt('Copy this patient link (Ctrl+C):', patientLink(v));
     }
   };
 
-  const changeStatus = async (v: Visit, to: NextStatus) => {
-    if (to === 'cancelled' || to === 'no_show') {
-      const word = to === 'cancelled' ? 'cancel' : 'mark as no-show';
-      if (!window.confirm(`Do you want to ${word} token ${v.tokenNumber} (${v.patient?.name ?? 'patient'})?`)) return;
-    }
-    setListError('');
+  const confirmAction = async () => {
+    if (!pending) return;
+    setActionBusy(true);
     try {
-      await api(`/visits/${v.id}/status`, { method: 'PATCH', body: { status: to } });
+      await api(`/visits/${pending.visit.id}/status`, { method: 'PATCH', body: { status: pending.to } });
+      toast.success(`Token ${pending.visit.tokenNumber} was ${pending.to === 'cancelled' ? 'cancelled' : 'marked as no-show'}.`);
     } catch (err) {
-      setListError(err instanceof Error ? err.message : 'Could not change the status');
+      toast.error(err instanceof Error ? err.message : 'Could not change the status');
+    } finally {
+      setActionBusy(false);
+      setPending(null);
+      await reload();
     }
-    await loadVisits();
   };
+
+  const shown = useMemo(() => (statusFilter ? visits.filter((v) => v.status === statusFilter) : visits), [visits, statusFilter]);
+
+  const columns: Column<Visit>[] = [
+    { key: 'token', header: 'Token', render: (v) => <span className="token-number">#{v.tokenNumber}</span> },
+    {
+      key: 'patient',
+      header: 'Patient',
+      render: (v) => (
+        <>
+          {v.patient?.name ?? 'Unknown'}
+          {v.patient && <div className="muted">{formatPhone(v.patient.phone)}</div>}
+        </>
+      ),
+    },
+    { key: 'doctor', header: 'Doctor', render: (v) => v.doctor?.name ?? 'Unknown' },
+    { key: 'created', header: 'Created', render: (v) => formatClock(v.createdAt) },
+    { key: 'wait', header: 'Wait time', render: (v) => formatWait(waitMinutes(v, now)) },
+    { key: 'status', header: 'Status', render: (v) => <StatusBadge status={v.status} /> },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (v) => (
+        <div className="row-actions">
+          <a className="btn small secondary" href={`/t/${v.trackingId}`} target="_blank" rel="noopener noreferrer">Patient page</a>
+          <button type="button" className="small secondary" onClick={() => copyLink(v)}>Copy link</button>
+          {v.patient && isWhatsAppPhone(v.patient.phone) && (v.status === 'waiting' || v.status === 'called') && (
+            <a className="whatsapp" href={whatsappLink(v.patient.phone, whatsappMessage(v))} target="_blank" rel="noopener noreferrer">
+              WhatsApp
+            </a>
+          )}
+          {ACTIONS[v.status].map((a) => (
+            <button key={a.to} type="button" className={`small ${a.style}`} onClick={() => setPending({ visit: v, to: a.to as 'no_show' | 'cancelled' })}>
+              {a.label}
+            </button>
+          ))}
+        </div>
+      ),
+    },
+  ];
+
+  const pendingName = pending?.visit.patient?.name ?? 'this patient';
+  const isCancel = pending?.to === 'cancelled';
 
   return (
     <div className="page">
       <PageHeader title="Tokens and queue" subtitle="Create a token for a patient. The doctor calls, starts and finishes each patient on the doctor screen." />
 
-      <div className="card mt">
-        <h2>Create a token</h2>
-        <form onSubmit={onCreate}>
-          <label htmlFor="q-patient">Patient</label>
-          {selected ? (
-            <div className="selected-box">
-              <span>
-                <strong>{selected.name}</strong> · {formatPhone(selected.phone)}
-              </span>
-              <button type="button" className="small secondary" onClick={() => setSelected(null)}>Change</button>
-            </div>
-          ) : (
-            <>
-              <input
-                id="q-patient"
-                placeholder="Type a name or phone number"
-                value={patientSearch}
-                onChange={(e) => setPatientSearch(e.target.value)}
-                autoComplete="off"
-              />
-              {matches.length > 0 && (
-                <div className="match-list">
-                  {matches.map((p) => (
-                    <button type="button" key={p.id} className="match-item" onClick={() => setSelected(p)}>
-                      {p.name} · {formatPhone(p.phone)}
-                    </button>
-                  ))}
+      <section className="card" aria-labelledby="create-title">
+        <h2 id="create-title">Create a token</h2>
+        <form onSubmit={onCreate} noValidate>
+          <div className="form-grid token-form">
+            <div className="field">
+              <label htmlFor="q-patient">Patient<span className="req" aria-hidden="true"> *</span></label>
+              {selected ? (
+                <div className="selected-box">
+                  <span>
+                    <strong>{selected.name}</strong> · {formatPhone(selected.phone)}
+                  </span>
+                  <button type="button" className="small secondary" onClick={() => setSelected(null)}>Change</button>
                 </div>
-              )}
-              {patientSearch.trim().length >= 2 && matches.length === 0 && (
-                <p className="muted">
-                  No patient found. <Link to="/patients">Add the patient first</Link>.
-                </p>
-              )}
-            </>
-          )}
-
-          <label htmlFor="q-doctor">Doctor</label>
-          <select id="q-doctor" value={doctorId} onChange={(e) => setDoctorId(e.target.value)} required>
-            <option value="">Choose a doctor</option>
-            {doctors.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-                {d.speciality ? ` (${d.speciality})` : ''}
-              </option>
-            ))}
-          </select>
-          {doctors.length === 0 && (
-            <p className="muted">No doctors yet. The admin must add a doctor in Staff accounts.</p>
-          )}
-
-          {formError && <div className="error">{formError}</div>}
-          {message && <div className="success">{message}</div>}
-          <button type="submit" className="mt" disabled={busy || !selected || !doctorId}>
-            {busy ? 'Creating...' : 'Create token'}
-          </button>
-        </form>
-      </div>
-
-      <div className="card mt">
-        <div className="toolbar">
-          <div>
-            <h2>Today's queue</h2>
-            <span className="muted">{live ? 'Live' : 'Reconnecting...'}</span>
-            <button type="button" className="small secondary" onClick={() => loadVisits()} style={{ marginLeft: 8 }}>
-              Refresh
-            </button>
-          </div>
-          <div>
-            <label htmlFor="q-filter">Show</label>
-            <select id="q-filter" value={doctorFilter} onChange={(e) => setDoctorFilter(e.target.value)}>
-              <option value="">All doctors</option>
-              {doctors.map((d) => (
-                <option key={d.id} value={d.id}>{d.name}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-        {listError && <div className="error">{listError}</div>}
-
-        <div className="table-wrap mt">
-          <table>
-            <thead>
-              <tr>
-                <th>Token</th>
-                <th>Patient</th>
-                <th>Doctor</th>
-                <th>Status</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {visits.map((v) => (
-                <tr key={v.id}>
-                  <td className="token-number">#{v.tokenNumber}</td>
-                  <td>
-                    {v.patient?.name ?? 'Unknown'}
-                    {v.patient && <div className="muted">{formatPhone(v.patient.phone)}</div>}
-                  </td>
-                  <td>{v.doctor?.name ?? 'Unknown'}</td>
-                  <td><span className={`status ${v.status}`}>{STATUS_LABEL[v.status]}</span></td>
-                  <td>
-                    <div className="row-actions">
-                      <button className="small secondary" onClick={() => window.open(`/t/${v.trackingId}`, '_blank')}>
-                        Patient page
-                      </button>
-                      <button className="small secondary" onClick={() => copyLink(v)}>
-                        {copiedId === v.id ? 'Copied!' : 'Copy link'}
-                      </button>
-                      {v.patient && isWhatsAppPhone(v.patient.phone) && (v.status === 'waiting' || v.status === 'called') && (
-                        <a
-                          className="whatsapp"
-                          href={whatsappLink(v.patient.phone, whatsappMessage(v))}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          WhatsApp
-                        </a>
-                      )}
-                      {ACTIONS[v.status].map((a) => (
-                        <button key={a.to} className={`small ${a.style}`} onClick={() => changeStatus(v, a.to)}>
-                          {a.label}
+              ) : (
+                <>
+                  <input
+                    id="q-patient"
+                    placeholder="Type a name or phone number"
+                    value={patientSearch}
+                    onChange={(e) => setPatientSearch(e.target.value)}
+                    autoComplete="off"
+                  />
+                  {matches.length > 0 && (
+                    <div className="match-list">
+                      {matches.map((p) => (
+                        <button type="button" key={p.id} className="match-item" onClick={() => setSelected(p)}>
+                          {p.name} · {formatPhone(p.phone)}
                         </button>
                       ))}
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  )}
+                  {patientSearch.trim().length >= 2 && matches.length === 0 && (
+                    <p className="muted mt-sm">
+                      No patient found. <Link to="/patients?new=1">Add the patient first</Link>.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+            <FormField label="Doctor" htmlFor="q-doctor" required>
+              <select value={doctorId} onChange={(e) => setDoctorId(e.target.value)}>
+                <option value="">Choose a doctor</option>
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                    {d.speciality ? ` (${d.speciality})` : ''}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
+          {doctors.length === 0 && <p className="muted mt-sm">No doctors yet. The admin must add a doctor in Staff accounts.</p>}
+          {formError && <div className="error" role="alert">{formError}</div>}
+          <div className="mt">
+            <button type="submit" disabled={busy}>{busy ? 'Creating...' : 'Create token'}</button>
+          </div>
+        </form>
+
+        {created && (
+          <div className="token-created" role="status">
+            <span className="token-big">#{created.token}</span>
+            <span>
+              <strong>{created.patient}</strong>
+              {created.doctor && <> · Doctor: {created.doctor}</>}
+              <br />
+              <span className="muted">Token created. Use Copy link or WhatsApp in the queue below to send the patient their page.</span>
+            </span>
+            <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setCreated(null)}>×</button>
+          </div>
+        )}
+      </section>
+
+      <section className="card mt" aria-labelledby="queue-title">
+        <div className="toolbar">
+          <div>
+            <h2 id="queue-title">Today's queue</h2>
+            <span className={`live-note ${live ? 'on' : ''}`}>
+              {live ? 'Live' : `Not live · last refreshed ${lastLoaded ? formatClock(lastLoaded.toISOString()) : '-'}`}
+            </span>
+            <button type="button" className="small secondary" onClick={() => reload()} style={{ marginLeft: 8 }}>Refresh</button>
+          </div>
+          <div className="filters">
+            <div>
+              <label htmlFor="q-filter">Doctor</label>
+              <select id="q-filter" value={doctorFilter} onChange={(e) => setDoctorFilter(e.target.value)}>
+                <option value="">All doctors</option>
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.id}>{d.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="q-status">Status</label>
+              <select id="q-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <option value="">All statuses</option>
+                {(Object.keys(STATUS_LABEL) as VisitStatus[]).map((s) => (
+                  <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
-        {visits.length === 0 && !listError && <p className="muted">No tokens yet today.</p>}
-      </div>
+
+        <div className="mt">
+          <DataTable
+            columns={columns}
+            rows={shown}
+            rowKey={(v) => v.id}
+            loading={loading}
+            error={listError}
+            onRetry={reload}
+            caption="Today's queue"
+            empty={
+              statusFilter || doctorFilter
+                ? { title: 'No tokens match these filters', text: 'Change the doctor or status filter to see more.' }
+                : { title: 'No tokens yet today', text: 'Create a token above when a patient arrives.' }
+            }
+          />
+        </div>
+      </section>
+
+      <ConfirmDialog
+        open={!!pending}
+        danger
+        busy={actionBusy}
+        title={isCancel ? `Cancel token ${pending?.visit.tokenNumber}?` : `Mark token ${pending?.visit.tokenNumber} as no-show?`}
+        message={
+          isCancel
+            ? `${pendingName} will be removed from the queue and the doctor will no longer see this token. This cannot be undone.`
+            : `${pendingName} did not come when called. The token will be closed and the patient leaves the queue. This cannot be undone.`
+        }
+        confirmLabel={isCancel ? 'Yes, cancel token' : 'Yes, mark no-show'}
+        cancelLabel="Keep token"
+        onConfirm={confirmAction}
+        onCancel={() => !actionBusy && setPending(null)}
+      />
     </div>
   );
 }

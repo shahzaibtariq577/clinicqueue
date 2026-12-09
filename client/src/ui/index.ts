@@ -12,3 +12,4 @@ export { default as SearchInput } from './SearchInput';
 export { default as StatCard } from './StatCard';
 export { default as StatusBadge } from './StatusBadge';
 export { ToastProvider, useToast } from './Toast';
+export { default as Drawer } from './Drawer';

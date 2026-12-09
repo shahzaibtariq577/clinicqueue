@@ -1,0 +1,36 @@
+/* Phase 2 (receptionist): small extras on top of the shared UI kit. */
+.form-note { margin: -6px 0 8px; }
+.req { color: var(--danger); font-weight: 700; }
+.opt { color: var(--muted); font-weight: 500; }
+.field { margin-bottom: 4px; }
+.field-hint { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.field-error { margin-top: 4px; font-size: 12px; color: var(--danger-text); font-weight: 600; }
+input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--danger); }
+
+.toolbar .grow { flex: 1; min-width: 220px; max-width: 420px; }
+.filters { display: flex; gap: 12px; flex-wrap: wrap; }
+.filters > div { min-width: 150px; }
+.filters label { margin-top: 0; }
+.token-form { align-items: start; }
+
+.live-note { font-size: 13px; color: var(--muted); }
+.live-note.on { color: var(--success-text); font-weight: 600; }
+
+.token-created { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 12px 14px; border: 1px solid #bfe8d9; background: var(--success-soft); border-radius: var(--radius); }
+.token-created .icon-btn { margin-left: auto; font-size: 20px; line-height: 1; }
+.token-big { font-size: 30px; font-weight: 800; color: var(--success-text); min-width: 64px; }
+
+/* Edit drawer */
+.drawer-backdrop { position: fixed; inset: 0; background: rgba(16, 43, 80, 0.4); z-index: 60; display: flex; justify-content: flex-end; }
+.drawer { width: 100%; max-width: 400px; height: 100%; background: var(--surface); box-shadow: var(--shadow-pop); display: flex; flex-direction: column; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.drawer-head h2 { margin: 0; }
+.drawer-body { padding: 16px; overflow-y: auto; }
+
+@media (max-width: 640px) {
+  .token-created { flex-wrap: wrap; }
+  .filters > div { flex: 1; }
+}
+
+/* The old message classes (.success / .error) also matched the stat-card tones; undo that. */
+.stat-card.success, .stat-card.warning, .stat-card.danger { margin-top: 0; background: var(--surface); color: var(--text); font-size: inherit; }
