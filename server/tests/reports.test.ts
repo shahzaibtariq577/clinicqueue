@@ -1,0 +1,162 @@
+import { Types } from 'mongoose';
+import request from 'supertest';
+import { app } from '../src/app';
+import { Visit } from '../src/models/Visit';
+import { todayString } from '../src/utils/date';
+import { bearer, createStaff, registerClinic } from './helpers';
+import { clinicWithStaff, createVisit, newPatient, setStatus } from './phase2helpers';
+
+const daily = (token: string, query = '') =>
+  request(app).get(`/api/reports/daily${query}`).set(bearer(token));
+
+const MIN = 60000;
+
+/** Makes a token and moves it through the given statuses (the doctor does the moving). */
+async function visitWith(
+  c: Awaited<ReturnType<typeof clinicWithStaff>>,
+  steps: string[],
+  doctor = c.doctor
+) {
+  const p = await newPatient(c.reception.token);
+  const v = (await createVisit(c.reception.token, p.id, doctor.id)).body.visit;
+  for (const s of steps) {
+    const who = s === 'cancelled' || s === 'no_show' ? c.reception : doctor;
+    await setStatus(who.token, v.id, s);
+  }
+  return v as { id: string };
+}
+
+describe('GET /api/reports/daily', () => {
+  it('is for the admin only', async () => {
+    const c = await clinicWithStaff();
+    expect((await daily(c.admin.token)).status).toBe(200);
+    expect((await daily(c.reception.token)).status).toBe(403);
+    expect((await daily(c.doctor.token)).status).toBe(403);
+    expect((await request(app).get('/api/reports/daily')).status).toBe(401);
+  });
+
+  it('is all zeros on a quiet day', async () => {
+    const c = await clinicWithStaff();
+    const { report } = (await daily(c.admin.token)).body;
+    expect(report.date).toBe(todayString());
+    expect(report.doctors).toEqual([]);
+    expect(report.total).toEqual({
+      totalTokens: 0,
+      seen: 0,
+      noShow: 0,
+      cancelled: 0,
+      stillOpen: 0,
+      avgWaitMinutes: null,
+      avgConsultMinutes: null,
+    });
+  });
+
+  it('counts seen, no-show, cancelled and still-open tokens', async () => {
+    const c = await clinicWithStaff();
+    await visitWith(c, ['called', 'in_consultation', 'done']);
+    await visitWith(c, ['called', 'in_consultation', 'done']);
+    await visitWith(c, ['no_show']);
+    await visitWith(c, ['cancelled']);
+    await visitWith(c, []); // still waiting
+    await visitWith(c, ['called']); // called, not started
+
+    const { total } = (await daily(c.admin.token)).body.report;
+    expect(total.totalTokens).toBe(6);
+    expect(total.seen).toBe(2);
+    expect(total.noShow).toBe(1);
+    expect(total.cancelled).toBe(1);
+    expect(total.stillOpen).toBe(2);
+  });
+
+  it('works out average wait and average consultation time in minutes', async () => {
+    const c = await clinicWithStaff();
+    const a = await visitWith(c, ['called', 'in_consultation', 'done']);
+    const b = await visitWith(c, ['called', 'in_consultation', 'done']);
+    const created = new Date('2026-01-01T09:00:00Z');
+    // A: waited 10 min, consulted 20 min. B: waited 30 min, consulted 10 min.
+    // createdAt is protected by Mongoose, so write straight to the collection
+    await Visit.collection.updateOne(
+      { _id: new Types.ObjectId(a.id) },
+      { $set: { createdAt: created, calledAt: new Date(+created + 10 * MIN), startedAt: new Date(+created + 12 * MIN), completedAt: new Date(+created + 32 * MIN) } }
+    );
+    await Visit.collection.updateOne(
+      { _id: new Types.ObjectId(b.id) },
+      { $set: { createdAt: created, calledAt: new Date(+created + 30 * MIN), startedAt: new Date(+created + 31 * MIN), completedAt: new Date(+created + 41 * MIN) } }
+    );
+    const { total } = (await daily(c.admin.token)).body.report;
+    expect(total.avgWaitMinutes).toBe(20);
+    expect(total.avgConsultMinutes).toBe(15);
+  });
+
+  it('gives one row per doctor, sorted by name, and the total adds them up', async () => {
+    const c = await clinicWithStaff();
+    const second = await createStaff(c.admin.token, 'doctor', { name: 'Aaa Second Doctor' });
+    await visitWith(c, ['called', 'in_consultation', 'done']);
+    await visitWith(c, ['no_show']);
+    await visitWith(c, ['called', 'in_consultation', 'done'], second);
+
+    const { report } = (await daily(c.admin.token)).body;
+    expect(report.doctors).toHaveLength(2);
+    expect(report.doctors[0].name).toBe('Aaa Second Doctor');
+    const byId = Object.fromEntries(report.doctors.map((d: any) => [d.doctorId, d]));
+    expect(byId[c.doctor.id].totalTokens).toBe(2);
+    expect(byId[c.doctor.id].seen).toBe(1);
+    expect(byId[c.doctor.id].noShow).toBe(1);
+    expect(byId[second.id].totalTokens).toBe(1);
+    expect(byId[second.id].seen).toBe(1);
+    expect(report.total.totalTokens).toBe(3);
+    expect(report.total.seen).toBe(2);
+  });
+
+  it('reports a chosen date and leaves other days out', async () => {
+    const c = await clinicWithStaff();
+    const old = await visitWith(c, ['called', 'in_consultation', 'done']);
+    await Visit.updateOne({ _id: old.id }, { $set: { date: '2026-01-05' } });
+    await visitWith(c, ['cancelled']);
+
+    const past = (await daily(c.admin.token, '?date=2026-01-05')).body.report;
+    expect(past.date).toBe('2026-01-05');
+    expect(past.total.totalTokens).toBe(1);
+    expect(past.total.seen).toBe(1);
+
+    const today = (await daily(c.admin.token)).body.report;
+    expect(today.total.totalTokens).toBe(1);
+    expect(today.total.cancelled).toBe(1);
+  });
+
+  it('refuses a bad or impossible date', async () => {
+    const c = await clinicWithStaff();
+    for (const d of ['today', '2026-1-5', '2026-02-31', '2026-13-01', '05-01-2026']) {
+      expect((await daily(c.admin.token, `?date=${d}`)).status).toBe(400);
+    }
+  });
+
+  it('never shows another clinic\'s numbers', async () => {
+    const mine = await clinicWithStaff();
+    const other = await clinicWithStaff();
+    await visitWith(other, ['called', 'in_consultation', 'done']);
+    await visitWith(other, []);
+    const { report } = (await daily(mine.admin.token)).body;
+    expect(report.total.totalTokens).toBe(0);
+    expect(report.doctors).toEqual([]);
+    const own = (await daily(other.admin.token)).body.report;
+    expect(own.total.totalTokens).toBe(2);
+  });
+
+  it('contains no patient names, phones or notes', async () => {
+    const c = await clinicWithStaff();
+    await visitWith(c, ['called', 'in_consultation', 'done']);
+    const text = JSON.stringify((await daily(c.admin.token)).body);
+    expect(text).not.toMatch(/patient|phone|notes|trackingId/i);
+  });
+
+  it('ignores a clinicId sent in the query', async () => {
+    const mine = await clinicWithStaff();
+    const other = await clinicWithStaff();
+    await visitWith(other, []);
+    const other2 = await registerClinic();
+    const res = await daily(mine.admin.token, `?clinicId=${other2.clinicId}`);
+    expect(res.status).toBe(200);
+    expect(res.body.report.total.totalTokens).toBe(0);
+  });
+});

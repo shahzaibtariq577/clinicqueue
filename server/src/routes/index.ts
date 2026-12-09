@@ -4,6 +4,7 @@ import doctorRoutes from './doctor.routes';
 import doctorScreenRoutes from './doctorScreen.routes';
 import patientRoutes from './patient.routes';
 import publicRoutes from './public.routes';
+import reportRoutes from './report.routes';
 import userRoutes from './user.routes';
 import visitRoutes from './visit.routes';
 
@@ -19,5 +20,6 @@ router.use('/doctor', doctorScreenRoutes);
 router.use('/patients', patientRoutes);
 router.use('/visits', visitRoutes);
 router.use('/public', publicRoutes);
+router.use('/reports', reportRoutes);
 
 export default router;

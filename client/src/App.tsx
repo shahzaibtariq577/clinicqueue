@@ -7,6 +7,7 @@ import Login from './pages/Login';
 import Patients from './pages/Patients';
 import Queue from './pages/Queue';
 import Register from './pages/Register';
+import Reports from './pages/Reports';
 import Track from './pages/Track';
 
 function Protected({ children }: { children: ReactNode }) {
@@ -49,6 +50,10 @@ export default function App() {
       <Route
         path="/doctor"
         element={<Protected><RoleOnly roles={['doctor']}><Doctor /></RoleOnly></Protected>}
+      />
+      <Route
+        path="/reports"
+        element={<Protected><RoleOnly roles={['admin']}><Reports /></RoleOnly></Protected>}
       />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

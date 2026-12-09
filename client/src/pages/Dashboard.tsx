@@ -13,13 +13,15 @@ interface Feature {
 const FEATURES: Record<Role, Feature[]> = {
   admin: [
     { title: 'Staff accounts', text: 'Add and deactivate doctors and receptionists.', status: 'Live now' },
-    { title: 'Reports', text: 'Patients seen, average wait, no-shows.', status: 'Coming in Phase 5' },
+    { title: 'Reports', text: 'Patients seen, average wait, no-shows.', status: 'Live now', to: '/reports' },
+    { title: 'Patients', text: 'Search, add and edit patient records.', status: 'Live now', to: '/patients' },
+    { title: 'Tokens and queue', text: 'Create tokens and manage today\'s queue.', status: 'Live now', to: '/queue' },
     { title: 'Clinic settings', text: 'Default consultation time and clinic details.', status: 'Coming later' },
   ],
   receptionist: [
     { title: 'Patients', text: 'Search, add and edit patient records.', status: 'Live now', to: '/patients' },
     { title: 'Tokens and queue', text: 'Create tokens and manage today\'s queue.', status: 'Live now', to: '/queue' },
-    { title: 'Send on WhatsApp', text: 'Send the live tracking link to a patient.', status: 'Coming in Phase 5' },
+    { title: 'Send on WhatsApp', text: 'Send the live tracking link to a patient.', status: 'Live now', to: '/queue' },
   ],
   doctor: [
     { title: 'Doctor screen', text: 'Call next, start, finish and add notes.', status: 'Live now', to: '/doctor' },
