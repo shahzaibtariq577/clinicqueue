@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
-import { User } from '../models/User';
+import { Role, User } from '../models/User';
 import { Visit } from '../models/Visit';
+import { AppError } from '../utils/AppError';
 import { addDays, daysInRange, todayString } from '../utils/date';
 
 export interface DayStats {
@@ -54,16 +55,23 @@ function statsOf(rows: Row[]): DayStats {
 }
 
 /**
- * Admin report for a range of clinic-local days, both ends included (default: today only).
+ * Report for a range of clinic-local days, both ends included (default: today only).
  * Visit.date is already the clinic-local day, so "YYYY-MM-DD" strings compare correctly
  * and no time-zone maths is needed. Only this clinic's visits are ever read.
+ * With `onlyDoctorId`, only that doctor's visits are read (used for the doctor's own report).
  */
-export async function dailyReport(clinicId: string, from?: string, to?: string): Promise<DailyReport> {
+export async function dailyReport(
+  clinicId: string,
+  from?: string,
+  to?: string,
+  onlyDoctorId?: string
+): Promise<DailyReport> {
   const first = from ?? todayString();
   const last = to ?? first;
   const rows: Row[] = await Visit.find({
     clinicId: new Types.ObjectId(clinicId),
     date: { $gte: first, $lte: last },
+    ...(onlyDoctorId ? { doctorId: new Types.ObjectId(onlyDoctorId) } : {}),
   }).select(
     'doctorId status createdAt calledAt startedAt completedAt'
   );
@@ -81,6 +89,36 @@ export async function dailyReport(clinicId: string, from?: string, to?: string):
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return { date: first, from: first, to: last, days: daysInRange(first, last), total: statsOf(rows), doctors };
+}
+
+interface Auth {
+  userId: string;
+  clinicId: string;
+  role: Role;
+}
+
+/**
+ * Who sees what in the daily report. The role and ids come from the login token, never from the request.
+ *  - admin: any day or range, every doctor.
+ *  - receptionist: today only (asking for any other day is refused with 403).
+ *  - doctor: any day or range, but only their own visits (a doctorId in the query changes nothing).
+ */
+export async function dailyReportFor(auth: Auth, from?: string, to?: string): Promise<DailyReport> {
+  const { clinicId, userId, role } = auth;
+
+  if (role === 'admin') return dailyReport(clinicId, from, to);
+
+  if (role === 'doctor') return dailyReport(clinicId, from, to, userId);
+
+  if (role === 'receptionist') {
+    const today = todayString();
+    if ((from ?? today) !== today || (to ?? today) !== today) {
+      throw new AppError(403, "You can only see today's report");
+    }
+    return dailyReport(clinicId, today, today);
+  }
+
+  throw new AppError(403, 'Forbidden');
 }
 
 export interface TrendPoint {

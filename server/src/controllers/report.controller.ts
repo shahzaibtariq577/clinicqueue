@@ -4,7 +4,7 @@ import * as reportService from '../services/report.service';
 
 export async function daily(req: Request, res: Response) {
   const { from, to } = rangeOf(dailyReportQuerySchema.parse(req.query));
-  res.json({ report: await reportService.dailyReport(req.auth!.clinicId, from, to) });
+  res.json({ report: await reportService.dailyReportFor(req.auth!, from, to) });
 }
 
 export async function trend(req: Request, res: Response) {

@@ -26,11 +26,13 @@ const NAV: Record<Role, NavItem[]> = {
     { label: 'Dashboard', icon: 'home', to: '/' },
     { label: 'Patients', icon: 'users', to: '/patients' },
     { label: 'Tokens & Queue', icon: 'queue', to: '/queue' },
+    { label: "Today's Report", icon: 'chart', to: '/reports' },
   ],
   doctor: [
     { label: 'Overview', icon: 'home', to: '/' },
     { label: 'Live Queue', icon: 'pulse', to: '/doctor', end: true },
     { label: 'Patient History', icon: 'history', to: '/doctor/history' },
+    { label: 'My Report', icon: 'chart', to: '/reports' },
   ],
 };
 

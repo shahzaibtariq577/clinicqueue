@@ -6,10 +6,13 @@ import { asyncHandler } from '../utils/asyncHandler';
 
 const router = Router();
 
-// Reports are for the clinic admin only.
-router.use(authenticate, requireRole('admin'));
+router.use(authenticate);
 
-router.get('/daily', asyncHandler(async (req, res) => controller.daily(req, res)));
-router.get('/trend', asyncHandler(async (req, res) => controller.trend(req, res)));
+// The daily report is open to every role, but what each role gets is limited in the service
+// (receptionist: today only, doctor: own numbers only).
+router.get('/daily', requireRole('admin', 'receptionist', 'doctor'), asyncHandler(async (req, res) => controller.daily(req, res)));
+
+// The chart is for the clinic admin only.
+router.get('/trend', requireRole('admin'), asyncHandler(async (req, res) => controller.trend(req, res)));
 
 export default router;

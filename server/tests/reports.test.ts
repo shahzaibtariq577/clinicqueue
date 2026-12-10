@@ -27,11 +27,11 @@ async function visitWith(
 }
 
 describe('GET /api/reports/daily', () => {
-  it('is for the admin only', async () => {
+  it('needs a login, and is open to every role (what each role gets is tested in reportsLimited.test.ts)', async () => {
     const c = await clinicWithStaff();
     expect((await daily(c.admin.token)).status).toBe(200);
-    expect((await daily(c.reception.token)).status).toBe(403);
-    expect((await daily(c.doctor.token)).status).toBe(403);
+    expect((await daily(c.reception.token)).status).toBe(200);
+    expect((await daily(c.doctor.token)).status).toBe(200);
     expect((await request(app).get('/api/reports/daily')).status).toBe(401);
   });
 
@@ -272,13 +272,14 @@ describe('GET /api/reports/daily with from / to', () => {
     expect((await daily(c.admin.token, '?from=2024-01-01&to=2025-01-01')).status).toBe(400); // 367 days
   });
 
-  it('is still admin only, and never mixes clinics', async () => {
+  it('refuses a past range for the receptionist, and never mixes clinics', async () => {
     const mine = await clinicWithStaff();
     const other = await clinicWithStaff();
     await doneOn(other, '2026-01-05');
     expect((await daily(mine.reception.token, '?from=2026-01-01&to=2026-01-31')).status).toBe(403);
-    expect((await daily(mine.doctor.token, '?from=2026-01-01&to=2026-01-31')).status).toBe(403);
-    const { report } = (await daily(mine.admin.token, '?from=2026-01-01&to=2026-01-31')).body;
-    expect(report.total.totalTokens).toBe(0);
+    for (const token of [mine.admin.token, mine.doctor.token]) {
+      const { report } = (await daily(token, '?from=2026-01-01&to=2026-01-31')).body;
+      expect(report.total.totalTokens).toBe(0);
+    }
   });
 });

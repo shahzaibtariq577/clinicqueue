@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { useAuth } from '../AuthContext';
 import { formatDay } from '../format';
 import DayVisits from '../components/DayVisits';
 import PatientsChart from '../components/PatientsChart';
@@ -34,7 +35,18 @@ const minutes = (m: number | null) => (m === null ? '-' : `${m} min`);
 /** Plain-words label for the report period: "Wed, 09 Dec 2026" or "Tue, 01 Dec 2026 to Wed, 09 Dec 2026". */
 const periodLabel = (from: string, to: string) => (from === to ? formatDay(from) : `${formatDay(from)} to ${formatDay(to)}`);
 
+/**
+ * One page for all three roles. The server decides what each role may see; this page only hides what they cannot use:
+ *  - admin: chart, any date range, every doctor, patient list
+ *  - receptionist: today only (no date pickers, no chart, no patient list)
+ *  - doctor: any date range, own numbers only
+ */
 export default function Reports() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const isReception = user?.role === 'receptionist';
+  const isDoctor = user?.role === 'doctor';
+
   const [from, setFrom] = useState(todayInPakistan());
   const [to, setTo] = useState(todayInPakistan());
   const [report, setReport] = useState<DailyReport | null>(null);
@@ -108,25 +120,44 @@ export default function Reports() {
   return (
     <div className="page">
       <div className="no-print">
-        <PageHeader title="Reports" subtitle="Patients seen, no-shows, cancelled tokens and average times for a day or a date range." />
+        <PageHeader
+          title={isReception ? "Today's report" : isDoctor ? 'My report' : 'Reports'}
+          subtitle={
+            isReception
+              ? "Today's tokens, patients seen, no-shows and average times."
+              : isDoctor
+                ? 'Your own patients seen, no-shows, cancelled tokens and average times for a day or a date range.'
+                : 'Patients seen, no-shows, cancelled tokens and average times for a day or a date range.'
+          }
+        />
       </div>
 
-      <div className="no-print">
-        <PatientsChart />
-      </div>
-
-      <div className="range-bar no-print">
-        <FormField label="From date" htmlFor="report-from" error={orderError || undefined}>
-          <input type="date" value={from} max={todayInPakistan()} onChange={(e) => setFrom(e.target.value)} />
-        </FormField>
-        <FormField label="To date" htmlFor="report-to">
-          <input type="date" value={to} max={todayInPakistan()} onChange={(e) => setTo(e.target.value)} />
-        </FormField>
-        <div className="range-actions">
-          <button type="button" className="small secondary" onClick={today}>Today</button>
-          <button type="button" className="small secondary" onClick={refresh} disabled={Boolean(rangeError)}>Refresh</button>
+      {isAdmin && (
+        <div className="no-print">
+          <PatientsChart />
         </div>
-      </div>
+      )}
+
+      {isReception ? (
+        <div className="range-bar no-print">
+          <div className="range-actions">
+            <button type="button" className="small secondary" onClick={refresh}>Refresh</button>
+          </div>
+        </div>
+      ) : (
+        <div className="range-bar no-print">
+          <FormField label="From date" htmlFor="report-from" error={orderError || undefined}>
+            <input type="date" value={from} max={todayInPakistan()} onChange={(e) => setFrom(e.target.value)} />
+          </FormField>
+          <FormField label="To date" htmlFor="report-to">
+            <input type="date" value={to} max={todayInPakistan()} onChange={(e) => setTo(e.target.value)} />
+          </FormField>
+          <div className="range-actions">
+            <button type="button" className="small secondary" onClick={today}>Today</button>
+            <button type="button" className="small secondary" onClick={refresh} disabled={Boolean(rangeError)}>Refresh</button>
+          </div>
+        </div>
+      )}
       {missingDate && <div className="error no-print" role="alert">{rangeError}</div>}
 
       {/* Only visible on paper */}
@@ -167,9 +198,13 @@ export default function Reports() {
                     {report.doctors.map((d) => (
                       <tr key={d.doctorId} className={doctorId === d.doctorId ? 'report-row-active' : ''}>
                         <td>
-                          <button type="button" className="link-btn" onClick={() => showDoctor(d.doctorId)}>
-                            {d.name}
-                          </button>
+                          {isAdmin ? (
+                            <button type="button" className="link-btn" onClick={() => showDoctor(d.doctorId)}>
+                              {d.name}
+                            </button>
+                          ) : (
+                            d.name
+                          )}
                         </td>
                         <td>{d.totalTokens}</td>
                         <td>{d.seen}</td>
@@ -180,41 +215,49 @@ export default function Reports() {
                         <td>{minutes(d.avgConsultMinutes)}</td>
                       </tr>
                     ))}
-                    <tr className={`report-total ${doctorId === '' && status === 'all' ? 'report-row-active' : ''}`}>
-                      <td>
-                        <button type="button" className="link-btn" onClick={() => showDoctor('')}>
-                          All doctors
-                        </button>
-                      </td>
-                      <td>{t.totalTokens}</td>
-                      <td>{t.seen}</td>
-                      <td>{t.noShow}</td>
-                      <td>{t.cancelled}</td>
-                      <td>{t.stillOpen}</td>
-                      <td>{minutes(t.avgWaitMinutes)}</td>
-                      <td>{minutes(t.avgConsultMinutes)}</td>
-                    </tr>
+                    {!isDoctor && (
+                      <tr className={`report-total ${isAdmin && doctorId === '' && status === 'all' ? 'report-row-active' : ''}`}>
+                        <td>
+                          {isAdmin ? (
+                            <button type="button" className="link-btn" onClick={() => showDoctor('')}>
+                              All doctors
+                            </button>
+                          ) : (
+                            'All doctors'
+                          )}
+                        </td>
+                        <td>{t.totalTokens}</td>
+                        <td>{t.seen}</td>
+                        <td>{t.noShow}</td>
+                        <td>{t.cancelled}</td>
+                        <td>{t.stillOpen}</td>
+                        <td>{minutes(t.avgWaitMinutes)}</td>
+                        <td>{minutes(t.avgConsultMinutes)}</td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
               {report.days > 1 && <p className="muted range-note no-print">Showing {report.days} days combined.</p>}
               <p className="muted report-note">
-                Average wait = from token creation until the doctor calls the patient. Click a doctor's name to see the
-                patients they saw.
+                Average wait = from token creation until the doctor calls the patient.
+                {isAdmin && " Click a doctor's name to see the patients they saw."}
               </p>
 
-              <div ref={listRef}>
-                <DayVisits
-                  from={report.from}
-                  to={report.to}
-                  doctors={report.doctors}
-                  doctorId={doctorId}
-                  status={status}
-                  reloadKey={reloadKey}
-                  onDoctorChange={setDoctorId}
-                  onStatusChange={setStatus}
-                />
-              </div>
+              {isAdmin && (
+                <div ref={listRef}>
+                  <DayVisits
+                    from={report.from}
+                    to={report.to}
+                    doctors={report.doctors}
+                    doctorId={doctorId}
+                    status={status}
+                    reloadKey={reloadKey}
+                    onDoctorChange={setDoctorId}
+                    onStatusChange={setStatus}
+                  />
+                </div>
+              )}
             </>
           )}
         </>

@@ -49,7 +49,7 @@ export default function App() {
         <Route path="/queue" element={<RoleOnly roles={['admin', 'receptionist']}><Queue /></RoleOnly>} />
         <Route path="/doctor" element={<RoleOnly roles={['doctor']}><Doctor /></RoleOnly>} />
         <Route path="/doctor/history" element={<RoleOnly roles={['doctor']}><DoctorHistory /></RoleOnly>} />
-        <Route path="/reports" element={<RoleOnly roles={['admin']}><Reports /></RoleOnly>} />
+        <Route path="/reports" element={<RoleOnly roles={['admin', 'receptionist', 'doctor']}><Reports /></RoleOnly>} />
         <Route path="/staff" element={<RoleOnly roles={['admin']}><Staff /></RoleOnly>} />
         <Route path="/settings" element={<RoleOnly roles={['admin']}><ClinicSettings /></RoleOnly>} />
       </Route>
