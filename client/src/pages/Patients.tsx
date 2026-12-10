@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, ApiError } from '../api';
+import { api, ApiError, downloadFile } from '../api';
+import { useAuth } from '../AuthContext';
 import { formatPhone, isValidPkMobile } from '../format';
 import { Patient } from '../types';
 import { Column, DataTable, Drawer, FormField, PageHeader, SearchInput, useToast } from '../ui';
@@ -58,7 +59,10 @@ function PatientFields({ form, errors, onChange, idPrefix }: { form: FormState; 
 
 export default function Patients() {
   const toast = useToast();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [params, setParams] = useSearchParams();
+  const [exporting, setExporting] = useState(false);
 
   const [patients, setPatients] = useState<Patient[]>([]);
   const [search, setSearch] = useState('');
@@ -166,6 +170,18 @@ export default function Patients() {
     }
   };
 
+  // Admin only (the server refuses everyone else): the whole patient list as a CSV file.
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      await downloadFile('/patients/export/csv', 'clinicqueue-patients.csv');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not download the file');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const columns: Column<Patient>[] = [
     { key: 'name', header: 'Patient', render: (p) => <strong>{p.name}</strong> },
     { key: 'phone', header: 'Phone', render: (p) => formatPhone(p.phone) },
@@ -187,9 +203,16 @@ export default function Patients() {
     <div className="page">
       <PageHeader title="Patients" subtitle="Search first. If the patient is already saved, you do not need to add them again."
         actions={
-          <button type="button" aria-expanded={showAdd} onClick={() => setShowAdd(!showAdd)}>
-            {showAdd ? 'Close form' : 'Add patient'}
-          </button>
+          <>
+            {isAdmin && (
+              <button type="button" className="secondary" onClick={exportCsv} disabled={exporting}>
+                {exporting ? 'Preparing...' : 'Export CSV'}
+              </button>
+            )}
+            <button type="button" aria-expanded={showAdd} onClick={() => setShowAdd(!showAdd)}>
+              {showAdd ? 'Close form' : 'Add patient'}
+            </button>
+          </>
         }
       />
 

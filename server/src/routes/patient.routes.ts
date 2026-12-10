@@ -13,6 +13,9 @@ router.use(authenticate);
 
 // Everyone on staff may read patients. Only admin and receptionist may change them.
 router.get('/', asyncHandler(async (req, res) => controller.list(req, res)));
+// The full patient list as a CSV file. It has every name and phone, so it is for the admin only.
+// (It must stay above '/:id'.)
+router.get('/export/csv', requireRole('admin'), asyncHandler(async (req, res) => controller.exportCsv(req, res)));
 router.get('/:id', asyncHandler(async (req, res) => controller.get(req, res)));
 // A patient's earlier finished visits and notes: doctor and admin only (the receptionist never sees notes).
 router.get(

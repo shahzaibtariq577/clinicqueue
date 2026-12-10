@@ -2,6 +2,8 @@ import { FilterQuery, HydratedDocument, Types } from 'mongoose';
 import { IPatient, Patient } from '../models/Patient';
 import { CreatePatientInput, UpdatePatientInput } from '../schemas/patient.schema';
 import { AppError } from '../utils/AppError';
+import { toCsv } from '../utils/csv';
+import { todayString } from '../utils/date';
 import { isObjectId } from '../utils/objectId';
 
 export function toPublicPatient(p: HydratedDocument<IPatient>) {
@@ -64,4 +66,34 @@ export async function updatePatient(clinicId: string, id: string, data: UpdatePa
     if (isDuplicate(e)) throw new AppError(409, 'A patient with this phone number already exists');
     throw e;
   }
+}
+
+const PATIENT_CSV_HEADER = ['Name', 'Phone', 'Age', 'Gender', 'Added on'];
+
+/** "923211234567" -> "0321-1234567". The dash keeps Excel from turning the number into 3.21E+11. */
+function csvPhone(phone: string): string {
+  return phone.startsWith('92') && phone.length === 12 ? `0${phone.slice(2, 5)}-${phone.slice(5)}` : phone;
+}
+
+/**
+ * Every patient of this clinic as CSV text (name, phone, age, gender, day added), A to Z.
+ * Only this clinic's patients are read. The route allows the admin only: the file holds names and phones.
+ */
+export async function patientsCsv(clinicId: string): Promise<string> {
+  const patients = await Patient.find({ clinicId: new Types.ObjectId(clinicId) })
+    .select('name phone age gender createdAt')
+    .sort({ name: 1, createdAt: 1 })
+    .collation({ locale: 'en', strength: 2 })
+    .lean();
+
+  return toCsv([
+    PATIENT_CSV_HEADER,
+    ...patients.map((p) => [
+      p.name,
+      csvPhone(p.phone),
+      p.age ?? null,
+      p.gender ?? null,
+      todayString(p.createdAt), // the day in clinic time (Pakistan)
+    ]),
+  ]);
 }
