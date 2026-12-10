@@ -308,6 +308,14 @@ export default function Queue() {
           </div>
         </div>
 
+        <div className="status-counts mt" role="group" aria-label="Filter by status">
+          {(Object.keys(STATUS_LABEL) as VisitStatus[]).map((s) => (
+            <button key={s} type="button" className="small secondary" aria-pressed={statusFilter === s} onClick={() => setStatusFilter(statusFilter === s ? '' : s)}>
+              {STATUS_LABEL[s]} <strong>{visits.filter((v) => v.status === s).length}</strong>
+            </button>
+          ))}
+        </div>
+
         <div className="mt">
           <DataTable
             columns={columns}

@@ -67,6 +67,7 @@ export default function Patients() {
   const [listError, setListError] = useState('');
 
   // Add form
+  const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
@@ -82,7 +83,8 @@ export default function Patients() {
   // "Add patient" on the dashboard opens this page with ?new=1: put the cursor in the Name box.
   useEffect(() => {
     if (params.get('new')) {
-      document.getElementById('add-name')?.focus();
+      setShowAdd(true);
+      setTimeout(() => document.getElementById('add-name')?.focus(), 0);
       params.delete('new');
       setParams(params, { replace: true });
     }
@@ -183,9 +185,15 @@ export default function Patients() {
 
   return (
     <div className="page">
-      <PageHeader title="Patients" subtitle="Search first. If the patient is already saved, you do not need to add them again." />
+      <PageHeader title="Patients" subtitle="Search first. If the patient is already saved, you do not need to add them again."
+        actions={
+          <button type="button" aria-expanded={showAdd} onClick={() => setShowAdd(!showAdd)}>
+            {showAdd ? 'Close form' : 'Add patient'}
+          </button>
+        }
+      />
 
-      <section className="card" aria-labelledby="add-title">
+      <section className="card" aria-labelledby="add-title" hidden={!showAdd}>
         <h2 id="add-title">Add a new patient</h2>
         <p className="muted form-note"><span className="req">*</span> required</p>
         <form onSubmit={onAdd} noValidate>
