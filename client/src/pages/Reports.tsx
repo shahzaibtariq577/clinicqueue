@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { formatDay } from '../format';
 import DayVisits from '../components/DayVisits';
+import PatientsChart from '../components/PatientsChart';
 import { StatusFilter } from '../dayView';
 import '../reports.css';
 import { FormField, PageHeader } from '../ui';
@@ -108,6 +109,10 @@ export default function Reports() {
     <div className="page">
       <div className="no-print">
         <PageHeader title="Reports" subtitle="Patients seen, no-shows, cancelled tokens and average times for a day or a date range." />
+      </div>
+
+      <div className="no-print">
+        <PatientsChart />
       </div>
 
       <div className="range-bar no-print">

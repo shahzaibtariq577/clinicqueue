@@ -48,3 +48,15 @@ export function rangeOf(q: DailyReportQuery): { from?: string; to?: string } {
   const to = q.date ?? q.to ?? q.from;
   return { from, to };
 }
+
+/** GET /reports/trend?days=7 or ?days=30 (the last N days, today included). Default 7. */
+export const TREND_DAYS = [7, 30] as const;
+
+export const trendQuerySchema = z.object({
+  days: z.coerce
+    .number()
+    .refine((n) => (TREND_DAYS as readonly number[]).includes(n), { message: 'days must be 7 or 30' })
+    .default(7),
+});
+
+export type TrendQuery = z.infer<typeof trendQuerySchema>;

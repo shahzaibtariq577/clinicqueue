@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { api, getToken, setToken } from './api';
+import type { ClinicSettings } from './types';
 
 export type Role = 'admin' | 'receptionist' | 'doctor';
 
@@ -15,6 +16,10 @@ export interface User {
 export interface Clinic {
   id: string;
   name: string;
+  // Sent by /auth/me and /clinic/settings (not by login or register).
+  phone?: string;
+  address?: string;
+  settings?: ClinicSettings;
 }
 
 export interface RegisterData {
@@ -44,6 +49,8 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   registerClinic: (data: RegisterData) => Promise<void>;
   logout: () => void;
+  /** Use after the admin saves Clinic Settings, so the top bar shows the new name. */
+  updateClinic: (clinic: Clinic) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -89,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, clinic, loading, login, registerClinic, logout }}>
+    <AuthContext.Provider value={{ user, clinic, loading, login, registerClinic, logout, updateClinic: setClinic }}>
       {children}
     </AuthContext.Provider>
   );

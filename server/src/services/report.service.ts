@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { User } from '../models/User';
 import { Visit } from '../models/Visit';
-import { daysInRange, todayString } from '../utils/date';
+import { addDays, daysInRange, todayString } from '../utils/date';
 
 export interface DayStats {
   totalTokens: number; // every token made that day
@@ -81,4 +81,46 @@ export async function dailyReport(clinicId: string, from?: string, to?: string):
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return { date: first, from: first, to: last, days: daysInRange(first, last), total: statsOf(rows), doctors };
+}
+
+export interface TrendPoint {
+  date: string; // "YYYY-MM-DD" (clinic time)
+  tokens: number; // every token made that day
+  seen: number; // finished (done)
+}
+
+export interface TrendReport {
+  from: string;
+  to: string; // today
+  days: number;
+  points: TrendPoint[]; // one per day, oldest first, quiet days are zeros
+  totalTokens: number;
+  totalSeen: number;
+}
+
+/** Patients per day for the last `days` days (today included). Only this clinic's visits are read. */
+export async function trendReport(clinicId: string, days: number): Promise<TrendReport> {
+  const to = todayString();
+  const from = addDays(to, -(days - 1));
+
+  const rows: { _id: string; tokens: number; seen: number }[] = await Visit.aggregate([
+    { $match: { clinicId: new Types.ObjectId(clinicId), date: { $gte: from, $lte: to } } },
+    { $group: { _id: '$date', tokens: { $sum: 1 }, seen: { $sum: { $cond: [{ $eq: ['$status', 'done'] }, 1, 0] } } } },
+  ]);
+  const byDay = new Map(rows.map((r) => [r._id, r]));
+
+  const points: TrendPoint[] = Array.from({ length: days }, (_, i) => {
+    const date = addDays(from, i);
+    const r = byDay.get(date);
+    return { date, tokens: r?.tokens ?? 0, seen: r?.seen ?? 0 };
+  });
+
+  return {
+    from,
+    to,
+    days,
+    points,
+    totalTokens: points.reduce((a, p) => a + p.tokens, 0),
+    totalSeen: points.reduce((a, p) => a + p.seen, 0),
+  };
 }

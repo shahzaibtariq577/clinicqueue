@@ -1,0 +1,32 @@
+/* Clinic Settings page */
+.settings-form { display: grid; gap: 16px; max-width: 860px; }
+.settings-form .card h2 { margin-bottom: 4px; }
+.settings-form .card > .muted { margin-bottom: 8px; }
+
+.hours-list { display: grid; gap: 6px; margin-top: 8px; }
+.hours-row {
+  display: grid;
+  grid-template-columns: 150px 1fr 1fr;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.hours-row.closed { background: var(--neutral-soft); }
+.hours-row .day-check { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
+.hours-row .day-check input { width: auto; margin: 0; }
+.hours-row .time-field { display: flex; align-items: center; gap: 8px; }
+.hours-row .time-field span { font-size: 13px; color: var(--muted); min-width: 40px; }
+.hours-row .time-field input { max-width: 140px; }
+.hours-row .closed-text { grid-column: 2 / 4; color: var(--muted); font-size: 13px; }
+.hours-row .hours-error { grid-column: 1 / -1; }
+
+.settings-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.settings-actions .muted { margin: 0; }
+
+@media (max-width: 560px) {
+  .hours-row { grid-template-columns: 1fr; }
+  .hours-row .closed-text { grid-column: 1; }
+}

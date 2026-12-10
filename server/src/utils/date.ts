@@ -25,3 +25,10 @@ export function daysInRange(from: string, to: string): number {
   const b = Date.parse(`${to}T00:00:00Z`);
   return Math.round((b - a) / 86_400_000) + 1;
 }
+
+/** Moves a day string by whole days: addDays("2026-03-01", -1) is "2026-02-28". No time zones involved. */
+export function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}

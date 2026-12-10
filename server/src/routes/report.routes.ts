@@ -10,5 +10,6 @@ const router = Router();
 router.use(authenticate, requireRole('admin'));
 
 router.get('/daily', asyncHandler(async (req, res) => controller.daily(req, res)));
+router.get('/trend', asyncHandler(async (req, res) => controller.trend(req, res)));
 
 export default router;

@@ -57,3 +57,19 @@ export interface HistoryResponse {
   /** For a doctor: how many finished visits belong to other doctors (a number only, no notes). */
   otherDoctorsVisits: number;
 }
+
+// Clinic settings from GET /clinic/settings (the same shape is inside GET /auth/me).
+export type WeekDay = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+export interface WorkingDay {
+  day: WeekDay;
+  isOpen: boolean;
+  open: string; // "HH:MM", 24-hour
+  close: string; // "HH:MM"
+}
+
+export interface ClinicSettings {
+  defaultConsultMinutes: number;
+  doctorFee: number; // whole rupees
+  workingHours: WorkingDay[]; // always 7 days, Monday first
+}

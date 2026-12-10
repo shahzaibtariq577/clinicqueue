@@ -1,0 +1,14 @@
+/* Patients-per-day chart on the Reports page */
+.trend-card { margin: 16px 0; }
+.trend-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.trend-head h2 { margin: 0; }
+.trend-toggle { display: flex; gap: 6px; }
+.trend-toggle button[aria-pressed='true'] { background: var(--blue-soft); border-color: var(--blue); color: var(--navy); }
+.trend-summary { margin: 0 0 8px; }
+.trend-scroll { overflow-x: auto; }
+.trend-chart { width: 100%; min-width: 520px; height: auto; display: block; }
+.trend-chart .grid-line { stroke: var(--border); stroke-width: 1; }
+.trend-chart .axis-text { fill: var(--muted); font-size: 12px; }
+.trend-chart .bar { fill: var(--blue); }
+.trend-chart .bar.zero { fill: var(--border-strong); }
+.trend-chart .bar:hover { fill: var(--blue-hover); }

@@ -14,6 +14,7 @@ A queue and token system for small clinics. It replaces paper tokens: patients f
 - Doctor screen with consultation notes and patient history
 - WhatsApp share link
 - Admin reports and staff management
+- Clinic settings: details, working hours, consultation time and doctor fee
 
 ## Screenshots
 
