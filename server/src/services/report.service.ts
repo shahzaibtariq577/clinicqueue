@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { Role, User } from '../models/User';
 import { Visit } from '../models/Visit';
 import { AppError } from '../utils/AppError';
+import { toCsv } from '../utils/csv';
 import { addDays, daysInRange, todayString } from '../utils/date';
 
 export interface DayStats {
@@ -119,6 +120,42 @@ export async function dailyReportFor(auth: Auth, from?: string, to?: string): Pr
   }
 
   throw new AppError(403, 'Forbidden');
+}
+
+const CSV_HEADER = [
+  'From',
+  'To',
+  'Doctor',
+  'Tokens',
+  'Seen',
+  'No-show',
+  'Cancelled',
+  'Still open',
+  'Avg wait (min)',
+  'Avg consultation (min)',
+];
+
+/**
+ * Turns a report into CSV text: one row per doctor, then an "All doctors" row.
+ * The doctor's own report has no "All doctors" row (it would repeat the same numbers).
+ * The report is already limited by role, so the CSV can never hold more than the screen shows.
+ */
+export function reportToCsv(report: DailyReport, role: Role): string {
+  const line = (name: string, s: DayStats) => [
+    report.from,
+    report.to,
+    name,
+    s.totalTokens,
+    s.seen,
+    s.noShow,
+    s.cancelled,
+    s.stillOpen,
+    s.avgWaitMinutes,
+    s.avgConsultMinutes,
+  ];
+  const rows = [CSV_HEADER, ...report.doctors.map((d) => line(d.name, d))];
+  if (role !== 'doctor') rows.push(line('All doctors', report.total));
+  return toCsv(rows);
 }
 
 export interface TrendPoint {

@@ -12,6 +12,9 @@ router.use(authenticate);
 // (receptionist: today only, doctor: own numbers only).
 router.get('/daily', requireRole('admin', 'receptionist', 'doctor'), asyncHandler(async (req, res) => controller.daily(req, res)));
 
+// Same limits as /daily, as a CSV file.
+router.get('/daily/csv', requireRole('admin', 'receptionist', 'doctor'), asyncHandler(async (req, res) => controller.dailyCsv(req, res)));
+
 // The chart is for the clinic admin only.
 router.get('/trend', requireRole('admin'), asyncHandler(async (req, res) => controller.trend(req, res)));
 

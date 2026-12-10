@@ -52,3 +52,33 @@ export async function api<T>(
   }
   return data as T;
 }
+
+/**
+ * Downloads a file from the backend (the login token must be sent, so a plain link will not work).
+ * Used for the CSV export. Throws the server's message when the request is refused.
+ */
+export async function downloadFile(path: string, fileName: string): Promise<void> {
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/api${path}`, { headers });
+  } catch {
+    throw new ApiError(0, 'Cannot reach the server. Is the backend running on port 5000?');
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as ErrorBody;
+    throw new ApiError(res.status, data.details?.length ? data.details.map((d) => d.message).join(' | ') : data.error ?? 'Download failed');
+  }
+
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

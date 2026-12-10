@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../api';
+import { api, downloadFile } from '../api';
 import { useAuth } from '../AuthContext';
 import { formatDay } from '../format';
 import DayVisits from '../components/DayVisits';
@@ -103,6 +103,21 @@ export default function Reports() {
     setTo(todayInPakistan());
   };
 
+  const [downloading, setDownloading] = useState(false);
+  const downloadCsv = async () => {
+    setDownloading(true);
+    setError('');
+    try {
+      // The receptionist always gets today, so no dates are sent for them (the server decides "today").
+      const query = isReception ? '' : `?from=${from}&to=${to}`;
+      await downloadFile(`/reports/daily/csv${query}`, `clinicqueue-report-${from}-to-${to}.csv`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not download the file');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const refresh = () => {
     load();
     setReloadKey((k) => k + 1);
@@ -142,6 +157,9 @@ export default function Reports() {
         <div className="range-bar no-print">
           <div className="range-actions">
             <button type="button" className="small secondary" onClick={refresh}>Refresh</button>
+            <button type="button" className="small secondary" onClick={downloadCsv} disabled={downloading}>
+              {downloading ? 'Preparing...' : 'Download CSV'}
+            </button>
           </div>
         </div>
       ) : (
@@ -155,6 +173,9 @@ export default function Reports() {
           <div className="range-actions">
             <button type="button" className="small secondary" onClick={today}>Today</button>
             <button type="button" className="small secondary" onClick={refresh} disabled={Boolean(rangeError)}>Refresh</button>
+            <button type="button" className="small secondary" onClick={downloadCsv} disabled={Boolean(rangeError) || downloading}>
+              {downloading ? 'Preparing...' : 'Download CSV'}
+            </button>
           </div>
         </div>
       )}
