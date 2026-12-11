@@ -17,6 +17,22 @@ export interface Doctor {
   speciality: string | null;
 }
 
+export type AppointmentStatus = 'booked' | 'converted' | 'cancelled';
+
+// One booking from GET /appointments (admin and receptionist only).
+export interface Appointment {
+  id: string;
+  date: string; // "YYYY-MM-DD" (clinic time)
+  time: string; // "HH:MM" or ""
+  note: string;
+  status: AppointmentStatus;
+  visitId: string | null;
+  /** The queue token number, once the patient is checked in. */
+  tokenNumber: number | null;
+  patient: { id: string; name: string; phone: string } | null;
+  doctor: { id: string; name: string } | null;
+}
+
 export type VisitStatus = 'waiting' | 'called' | 'in_consultation' | 'done' | 'no_show' | 'cancelled';
 
 export interface Visit {

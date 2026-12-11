@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Role, useAuth } from './AuthContext';
+import Appointments from './pages/Appointments';
 import Billing from './pages/Billing';
 import ClinicSettings from './pages/ClinicSettings';
 import Dashboard from './pages/Dashboard';
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="/queue" element={<RoleOnly roles={['admin', 'receptionist']}><Queue /></RoleOnly>} />
         <Route path="/doctor" element={<RoleOnly roles={['doctor']}><Doctor /></RoleOnly>} />
         <Route path="/doctor/history" element={<RoleOnly roles={['doctor']}><DoctorHistory /></RoleOnly>} />
+        <Route path="/appointments" element={<RoleOnly roles={['admin', 'receptionist']}><Appointments /></RoleOnly>} />
         <Route path="/billing" element={<RoleOnly roles={['admin', 'receptionist']}><Billing /></RoleOnly>} />
         <Route path="/reports" element={<RoleOnly roles={['admin', 'receptionist', 'doctor']}><Reports /></RoleOnly>} />
         <Route path="/staff" element={<RoleOnly roles={['admin']}><Staff /></RoleOnly>} />

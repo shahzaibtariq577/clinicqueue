@@ -3,8 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api, ApiError, downloadFile } from '../api';
 import { useAuth } from '../AuthContext';
 import { formatPhone, isValidPkMobile } from '../format';
+import PatientAppointments from '../components/PatientAppointments';
 import { Patient } from '../types';
 import { Column, DataTable, Drawer, FormField, PageHeader, SearchInput, useToast } from '../ui';
+
+// "Today" in clinic time (Pakistan), the same rule as the server.
+const todayDay = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
 const emptyForm = { name: '', phone: '', age: '', gender: '' };
 type FormState = typeof emptyForm;
@@ -76,6 +81,9 @@ export default function Patients() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // Appointments drawer
+  const [apptFor, setApptFor] = useState<Patient | null>(null);
 
   // Edit drawer
   const [editing, setEditing] = useState<Patient | null>(null);
@@ -194,6 +202,7 @@ export default function Patients() {
         <div className="row-actions">
           <button type="button" className="small secondary" onClick={() => openEdit(p)}>Edit</button>
           <Link className="btn small secondary" to={`/queue?patientId=${p.id}`}>Create token</Link>
+          {canExport && <button type="button" className="small secondary" onClick={() => setApptFor(p)}>Appointments</button>}
         </div>
       ),
     },
@@ -255,6 +264,10 @@ export default function Patients() {
           {patients.length >= 50 && <p className="muted mt-sm">Showing the first 50 results. Type a name or number to narrow the list.</p>}
         </div>
       </section>
+
+      <Drawer open={!!apptFor} title={apptFor ? `Appointments: ${apptFor.name}` : 'Appointments'} onClose={() => setApptFor(null)}>
+        {apptFor && <PatientAppointments patientId={apptFor.id} today={todayDay()} />}
+      </Drawer>
 
       <Drawer open={!!editing} title="Edit patient" onClose={closeEdit}>
         <form onSubmit={onSaveEdit} noValidate>

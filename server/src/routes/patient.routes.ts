@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as controller from '../controllers/patient.controller';
+import * as appointmentController from '../controllers/appointment.controller';
 import * as historyController from '../controllers/history.controller';
 import { authenticate } from '../middleware/auth';
 import { requireRole } from '../middleware/role';
@@ -22,6 +23,12 @@ router.get(
   '/:id/history',
   requireRole('admin', 'doctor'),
   asyncHandler(async (req, res) => historyController.get(req, res))
+);
+// A patient's appointments (date, doctor, status, token): admin and receptionist, the same people who manage appointments.
+router.get(
+  '/:id/appointments',
+  requireRole('admin', 'receptionist'),
+  asyncHandler(async (req, res) => appointmentController.listForPatient(req, res))
 );
 router.post(
   '/',
