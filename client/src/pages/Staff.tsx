@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { Role, useAuth, User } from '../AuthContext';
+import { rupees } from '../format';
 import { ConfirmDialog, Column, DataTable, ErrorBanner, FormField, Modal, PageHeader, SearchInput, StatCard, useToast } from '../ui';
 
 type RoleFilter = 'all' | Role;
@@ -9,8 +10,16 @@ type StatusFilter = 'all' | 'active' | 'inactive';
 
 const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', receptionist: 'Receptionist', doctor: 'Doctor' };
 
-const EMPTY_FORM = { name: '', email: '', password: '', role: 'doctor' as 'doctor' | 'receptionist', speciality: '' };
-type FormErrors = Partial<Record<'name' | 'email' | 'password', string>>;
+const EMPTY_FORM = { name: '', email: '', password: '', role: 'doctor' as 'doctor' | 'receptionist', speciality: '', fee: '' };
+type FormErrors = Partial<Record<'name' | 'email' | 'password' | 'fee', string>>;
+
+/** A fee is a whole number of rupees from 1 to 1,000,000 (same limits as the server). */
+const feeProblem = (text: string): string => {
+  const n = Number(text);
+  return text.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 1_000_000
+    ? ''
+    : 'Enter the consultation fee in whole rupees, more than 0 (for example 1500).';
+};
 
 /** Same limits as the server (user.schema.ts), so mistakes are caught before sending. */
 function validate(f: typeof EMPTY_FORM): FormErrors {
@@ -18,12 +27,14 @@ function validate(f: typeof EMPTY_FORM): FormErrors {
   if (f.name.trim().length < 2) errors.name = 'Enter the full name (at least 2 letters).';
   if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) errors.email = 'Enter a valid email address.';
   if (f.password.length < 8) errors.password = 'Use at least 8 characters.';
+  if (f.role === 'doctor' && feeProblem(f.fee)) errors.fee = feeProblem(f.fee);
   return errors;
 }
 
 /** Admin only: see every staff account, add new ones, deactivate or reactivate. */
 export default function Staff() {
-  const { user: me } = useAuth();
+  const { user: me, clinic } = useAuth();
+  const defaultFee = clinic?.settings?.doctorFee ?? 0;
   const toast = useToast();
   const [params, setParams] = useSearchParams();
 
@@ -46,6 +57,14 @@ export default function Staff() {
   // Deactivate / Reactivate confirmation
   const [confirm, setConfirm] = useState<{ user: User; makeActive: boolean } | null>(null);
   const [changing, setChanging] = useState(false);
+
+  // Edit doctor modal + the "are you sure?" step when the fee changes
+  const [editing, setEditing] = useState<User | null>(null);
+  const [editForm, setEditForm] = useState({ name: '', speciality: '', fee: '' });
+  const [editErrors, setEditErrors] = useState<Partial<Record<'name' | 'fee', string>>>({});
+  const [editError, setEditError] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
+  const [feeConfirm, setFeeConfirm] = useState<{ doctor: User; newFee: number } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -113,6 +132,7 @@ export default function Staff() {
           password: form.password,
           role: form.role,
           speciality: form.role === 'doctor' && form.speciality.trim() ? form.speciality.trim() : undefined,
+          fee: form.role === 'doctor' ? Number(form.fee) : undefined,
         },
       });
       toast.success(`${form.name.trim()} was added. They can log in with that email and password.`);
@@ -124,6 +144,54 @@ export default function Staff() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const openEdit = (u: User) => {
+    setEditing(u);
+    setEditForm({ name: u.name, speciality: u.speciality ?? '', fee: u.fee ? String(u.fee) : '' });
+    setEditErrors({});
+    setEditError('');
+  };
+
+  /** Sends the changes. `withFee` is false when the fee did not change. */
+  const saveEdit = async (doctor: User, withFee: boolean) => {
+    setEditSaving(true);
+    setEditError('');
+    try {
+      await api(`/users/${doctor.id}`, {
+        method: 'PATCH',
+        body: {
+          name: editForm.name.trim(),
+          speciality: editForm.speciality.trim(),
+          ...(withFee ? { fee: Number(editForm.fee) } : {}),
+        },
+      });
+      toast.success(withFee ? `${doctor.name}'s fee was updated. Old receipts keep their old fee.` : `${doctor.name} was updated.`);
+      setFeeConfirm(null);
+      setEditing(null);
+      await load();
+    } catch (err) {
+      setFeeConfirm(null);
+      setEditError(err instanceof Error ? err.message : 'Could not save the changes');
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const onEditSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    const found: typeof editErrors = {};
+    if (editForm.name.trim().length < 2) found.name = 'Enter the full name (at least 2 letters).';
+    // A doctor who still uses the clinic default fee may stay that way (fee left empty).
+    const keepsDefault = editForm.fee.trim() === '' && !editing.fee;
+    if (!keepsDefault && feeProblem(editForm.fee)) found.fee = feeProblem(editForm.fee);
+    setEditErrors(found);
+    if (Object.keys(found).length > 0) return;
+
+    const newFee = Number(editForm.fee);
+    if (!keepsDefault && newFee !== editing.fee) setFeeConfirm({ doctor: editing, newFee }); // ask first
+    else void saveEdit(editing, false);
   };
 
   const onConfirm = async () => {
@@ -155,6 +223,18 @@ export default function Staff() {
       ),
     },
     { key: 'email', header: 'Email', render: (u) => u.email },
+    {
+      key: 'fee',
+      header: 'Consultation fee',
+      render: (u) =>
+        u.role !== 'doctor' ? (
+          <span className="muted">-</span>
+        ) : u.fee ? (
+          <b>{rupees(u.fee)}</b>
+        ) : (
+          <span className="muted">Clinic default ({rupees(defaultFee)})</span>
+        ),
+    },
     { key: 'role', header: 'Role', render: (u) => <span className={`badge ${u.role}`}>{ROLE_LABEL[u.role]}</span> },
     {
       key: 'status',
@@ -164,14 +244,18 @@ export default function Staff() {
     {
       key: 'actions',
       header: 'Actions',
-      render: (u) =>
-        u.id === me?.id ? (
-          <span className="muted">-</span>
-        ) : u.isActive ? (
-          <button type="button" className="small danger" onClick={() => setConfirm({ user: u, makeActive: false })}>Deactivate</button>
-        ) : (
-          <button type="button" className="small secondary" onClick={() => setConfirm({ user: u, makeActive: true })}>Reactivate</button>
-        ),
+      render: (u) => (
+        <div className="row-actions">
+          {u.role === 'doctor' && <button type="button" className="small secondary" onClick={() => openEdit(u)}>Edit</button>}
+          {u.id === me?.id ? (
+            <span className="muted">-</span>
+          ) : u.isActive ? (
+            <button type="button" className="small danger" onClick={() => setConfirm({ user: u, makeActive: false })}>Deactivate</button>
+          ) : (
+            <button type="button" className="small secondary" onClick={() => setConfirm({ user: u, makeActive: true })}>Reactivate</button>
+          )}
+        </div>
+      ),
     },
   ];
 
@@ -269,6 +353,11 @@ export default function Staff() {
                 <input value={form.speciality} onChange={(e) => setForm({ ...form, speciality: e.target.value })} maxLength={100} />
               </FormField>
             )}
+            {form.role === 'doctor' && (
+              <FormField label="Consultation fee (Rs)" required error={errors.fee} hint="Whole rupees. Only the admin can change it later.">
+                <input value={form.fee} inputMode="numeric" onChange={(e) => setForm({ ...form, fee: e.target.value })} />
+              </FormField>
+            )}
             <FormField label="Email" required error={errors.email}>
               <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="off" />
             </FormField>
@@ -292,6 +381,52 @@ export default function Staff() {
           </div>
         </form>
       </Modal>
+
+      <Modal open={editing !== null} title="Edit doctor" onClose={() => setEditing(null)} busy={editSaving}>
+        <form onSubmit={onEditSubmit} noValidate>
+          <div className="form-stack">
+            <FormField label="Full name" required error={editErrors.name}>
+              <input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} autoComplete="off" />
+            </FormField>
+            <FormField label="Specialty" optional>
+              <input value={editForm.speciality} onChange={(e) => setEditForm({ ...editForm, speciality: e.target.value })} maxLength={100} />
+            </FormField>
+            <FormField
+              label="Consultation fee (Rs)"
+              required={Boolean(editing?.fee)}
+              error={editErrors.fee}
+              hint="Only new visits use a changed fee. Old visits and receipts keep the fee they were paid with."
+            >
+              <input value={editForm.fee} inputMode="numeric" onChange={(e) => setEditForm({ ...editForm, fee: e.target.value })} />
+            </FormField>
+          </div>
+          {editError && <ErrorBanner message={editError} />}
+          <div className="dialog-actions mt">
+            <button type="button" className="secondary" onClick={() => setEditing(null)} disabled={editSaving}>Cancel</button>
+            <button type="submit" disabled={editSaving}>{editSaving ? 'Saving...' : 'Save changes'}</button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={feeConfirm !== null}
+        title="Change the consultation fee?"
+        message={
+          feeConfirm && (
+            <>
+              <b>{feeConfirm.doctor.name}</b>'s fee will change from{' '}
+              <b>{feeConfirm.doctor.fee ? rupees(feeConfirm.doctor.fee) : `the clinic default (${rupees(defaultFee)})`}</b> to{' '}
+              <b>{rupees(feeConfirm.newFee)}</b>. New visits will use the new fee. Payments already made, and their receipts,
+              keep the old fee.
+            </>
+          )
+        }
+        confirmLabel="Yes, change the fee"
+        cancelLabel="Go back"
+        busy={editSaving}
+        onConfirm={() => feeConfirm && saveEdit(feeConfirm.doctor, true)}
+        onCancel={() => setFeeConfirm(null)}
+      />
 
       <ConfirmDialog
         open={confirm !== null}

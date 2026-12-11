@@ -26,3 +26,21 @@
   .receipt { box-shadow: none; border: 0; top: 0; left: 0; transform: none; }
   .receipt-buttons { display: none; }
 }
+
+/* ---------- Billing dashboard ---------- */
+.bill-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.bill-section-head h2 { margin: 0; font-size: 17px; }
+.bill-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+button.chip.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+button.chip.on:hover { background: var(--navy-hover); }
+.bill-period { margin: 8px 0 16px; padding: 10px 12px; background: var(--blue-soft); border-radius: var(--radius-sm); color: var(--navy); }
+.bill-two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.bill-two-col h3 { margin: 0 0 8px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.data-table th.num, .data-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pay-status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.pay-status.paid { background: var(--success-soft); color: var(--success-text); }
+.bill-collect > p.muted { margin: 0 0 8px; }
+@media (max-width: 640px) {
+  .bill-actions input, .bill-actions select { width: 100%; }
+  .bill-actions { width: 100%; }
+}

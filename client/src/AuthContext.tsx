@@ -11,6 +11,8 @@ export interface User {
   role: Role;
   isActive: boolean;
   speciality: string | null;
+  /** Consultation fee in rupees. Only sent by the admin's staff list, and only for doctors. */
+  fee?: number | null;
 }
 
 export interface Clinic {

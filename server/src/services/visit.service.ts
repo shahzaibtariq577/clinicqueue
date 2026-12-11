@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { FilterQuery, HydratedDocument, Types } from 'mongoose';
+import { Bill } from '../models/Bill';
 import { Counter } from '../models/Counter';
 import { Patient } from '../models/Patient';
 import { Role, User } from '../models/User';
@@ -145,8 +146,12 @@ export async function listVisits(auth: Auth, query: ListVisitsQuery) {
     date: from && to ? { $gte: from, $lte: to } : (query.date ?? todayString()),
   };
   // A doctor only ever sees their own queue, whatever doctorId they ask for.
-  if (role === 'doctor') filter.doctorId = new Types.ObjectId(userId);
-  else if (query.doctorId) filter.doctorId = new Types.ObjectId(query.doctorId);
+  if (role === 'doctor') {
+    filter.doctorId = new Types.ObjectId(userId);
+    // Full payment comes first: a patient who has not paid is not in the doctor's queue yet.
+    const paid = await Bill.distinct('visitId', { clinicId, date: filter.date });
+    filter.$or = [{ status: { $ne: 'waiting' } }, { _id: { $in: paid } }];
+  } else if (query.doctorId) filter.doctorId = new Types.ObjectId(query.doctorId);
   if (query.status) filter.status = query.status;
 
   const visits = await Visit.find(filter).sort({ date: 1, doctorId: 1, tokenNumber: 1 });
@@ -168,6 +173,12 @@ export async function changeStatus(auth: Auth, visitId: string, to: Exclude<Visi
 
   if (!TRANSITIONS[visit.status].includes(to)) {
     throw new AppError(409, `Cannot change status from ${visit.status} to ${to}`);
+  }
+
+  // The consultation fee must be paid in full before a patient is called or seen.
+  if (to === 'called' || to === 'in_consultation') {
+    const paid = await Bill.exists({ clinicId, visitId: visit._id });
+    if (!paid) throw new AppError(402, 'Payment required: this patient has not paid the consultation fee yet');
   }
 
   if (to === 'in_consultation') {
@@ -212,12 +223,19 @@ export async function callNext(auth: Auth) {
   const { clinicId, userId, role } = auth;
   if (role !== 'doctor') throw new AppError(403, 'Forbidden');
 
+  // Only patients who have paid can be called (payments are never deleted, so this list only grows).
+  const date = todayString();
+  const doctorId = new Types.ObjectId(userId);
+  const paid = await Bill.distinct('visitId', { clinicId, date });
   const called = await Visit.findOneAndUpdate(
-    { clinicId, doctorId: new Types.ObjectId(userId), date: todayString(), status: 'waiting' },
+    { clinicId, doctorId, date, status: 'waiting', _id: { $in: paid } },
     { $set: { status: 'called', calledAt: new Date() } },
     { new: true, sort: { tokenNumber: 1 } }
   );
-  if (!called) throw new AppError(404, 'No patients are waiting');
+  if (!called) {
+    const unpaid = await Visit.exists({ clinicId, doctorId, date, status: 'waiting' });
+    throw new AppError(404, unpaid ? 'No paid patients are waiting. Patients must pay the fee first.' : 'No patients are waiting');
+  }
 
   await notifyVisitChanged(called);
   return (await toVisitDtos(clinicId, [called], role))[0];

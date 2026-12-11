@@ -5,6 +5,10 @@ import { requireRole } from '../middleware/role';
 import { validate } from '../middleware/validate';
 import { PAY_METHODS } from '../models/Bill';
 import * as billing from '../services/billing.service';
+import { buildReceiptPdf, buildReportPdf } from '../services/billingPdf';
+import * as reports from '../services/billingReport.service';
+import { rangeQuerySchema, resolveRange } from '../utils/billingRange';
+import { Clinic } from '../models/Clinic';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 
@@ -25,6 +29,65 @@ router.get('/today', asyncHandler(async (req, res) => {
 router.post('/', validate(collectSchema), asyncHandler(async (req, res) => {
   await billing.collect(req.auth!.clinicId, req.auth!.userId, req.body);
   res.status(201).json(await billing.today(req.auth!.clinicId));
+}));
+
+// ---------- Financial reports: admin only ----------
+// The date filter comes from the query string (?range=this_month, or ?range=custom&from=...&to=...).
+function readRange(query: unknown) {
+  const parsed = rangeQuerySchema.safeParse(query);
+  if (!parsed.success) throw new AppError(400, 'Invalid date filter');
+  return resolveRange(parsed.data);
+}
+
+router.get('/summary', requireRole('admin'), asyncHandler(async (req, res) => {
+  res.json(await reports.getSummary(req.auth!.clinicId, readRange(req.query)));
+}));
+
+router.get('/payments', requireRole('admin'), asyncHandler(async (req, res) => {
+  const range = readRange(req.query);
+  const page = Math.max(1, Number.parseInt(String(req.query.page ?? '1'), 10) || 1);
+  res.json(await reports.getPayments(req.auth!.clinicId, range, page, 25));
+}));
+
+router.get('/export.csv', requireRole('admin'), asyncHandler(async (req, res) => {
+  const { csv, fileName } = await reports.buildCsv(req.auth!.clinicId, readRange(req.query));
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+  res.send(csv);
+}));
+
+router.get('/report.pdf', requireRole('admin'), asyncHandler(async (req, res) => {
+  const { clinicId } = req.auth!;
+  const range = readRange(req.query);
+  const [records, clinic] = await Promise.all([reports.loadPayments(clinicId, range), Clinic.findById(clinicId)]);
+  const pdf = buildReportPdf({
+    clinic: { name: clinic?.name ?? '', phone: clinic?.phone ?? '', address: clinic?.address ?? '' },
+    range,
+    summary: reports.summarizePayments(records),
+    records,
+  });
+  const safeName = (clinic?.name ?? '').replace(/[^A-Za-z0-9]/g, '') || 'Clinic';
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${safeName}_Billing_Report_${range.fileLabel}.pdf"`);
+  res.send(pdf);
+}));
+
+// ---------- Receipts: admin and receptionist (read only) ----------
+const receiptNumber = (raw: string) => {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) throw new AppError(404, 'Receipt not found');
+  return n;
+};
+
+router.get('/receipts/:number', asyncHandler(async (req, res) => {
+  res.json(await reports.getReceipt(req.auth!.clinicId, receiptNumber(req.params.number)));
+}));
+
+router.get('/receipts/:number/pdf', asyncHandler(async (req, res) => {
+  const receipt = await reports.getReceipt(req.auth!.clinicId, receiptNumber(req.params.number));
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="Receipt_${receipt.receipt}.pdf"`);
+  res.send(buildReceiptPdf(receipt));
 }));
 
 const isId = (id: string) => /^[a-f\d]{24}$/i.test(id);

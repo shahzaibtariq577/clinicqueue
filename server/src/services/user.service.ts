@@ -7,13 +7,18 @@ import { BCRYPT_COST } from './auth.service';
 
 // Every query below filters by clinicId, which always comes from the JWT.
 
+/** The staff list shape: the normal public user plus the consultation fee (doctors only). */
+function toStaffUser(u: Parameters<typeof toPublicUser>[0] & { fee?: number | null }) {
+  return { ...toPublicUser(u), fee: u.role === 'doctor' ? u.fee ?? null : null };
+}
+
 function assertId(id: string) {
   if (!isValidObjectId(id)) throw new AppError(404, 'User not found');
 }
 
 export async function listUsers(clinicId: string) {
   const users = await User.find({ clinicId }).sort({ createdAt: 1 });
-  return users.map(toPublicUser);
+  return users.map(toStaffUser);
 }
 
 export async function createUser(clinicId: string, input: CreateUserInput) {
@@ -28,8 +33,9 @@ export async function createUser(clinicId: string, input: CreateUserInput) {
     passwordHash,
     role: input.role,
     speciality: input.role === 'doctor' ? input.speciality : undefined,
+    fee: input.role === 'doctor' ? input.fee : undefined,
   });
-  return toPublicUser(user);
+  return toStaffUser(user);
 }
 
 export async function updateUser(
@@ -48,12 +54,16 @@ export async function updateUser(
 
   if (input.name !== undefined) user.name = input.name;
   if (input.speciality !== undefined) user.speciality = input.speciality;
+  if (input.fee !== undefined) {
+    if (user.role !== 'doctor') throw new AppError(400, 'Only doctors have a consultation fee');
+    user.fee = input.fee;
+  }
   if (input.isActive !== undefined) user.isActive = input.isActive;
   if (input.password !== undefined) {
     user.passwordHash = await bcrypt.hash(input.password, BCRYPT_COST);
   }
   await user.save();
-  return toPublicUser(user);
+  return toStaffUser(user);
 }
 
 export async function deactivateUser(clinicId: string, actingUserId: string, id: string) {

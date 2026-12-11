@@ -1,7 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { Clinic, useAuth } from '../AuthContext';
-import DoctorFees from '../components/DoctorFees';
 import '../settings.css';
 import { WeekDay, WorkingDay } from '../types';
 import { ErrorBanner, FormField, LoadingSkeleton, PageHeader, useToast } from '../ui';
@@ -199,7 +198,7 @@ export default function ClinicSettings() {
             >
               <input value={form.minutes} inputMode="numeric" onChange={(e) => set('minutes', e.target.value)} />
             </FormField>
-            <FormField label="Doctor fee (Rs)" required hint="Whole rupees. This is the default fee for a visit." error={errors.fee}>
+            <FormField label="Doctor fee (Rs)" required hint="Whole rupees. Used only for a doctor who has no fee of their own. Set each doctor's fee in Staff & Access." error={errors.fee}>
               <input value={form.fee} inputMode="numeric" onChange={(e) => set('fee', e.target.value)} />
             </FormField>
           </div>
@@ -262,7 +261,6 @@ export default function ClinicSettings() {
           {!dirty && <p className="muted">All changes are saved.</p>}
         </div>
       </form>
-      <DoctorFees />
     </div>
   );
 }

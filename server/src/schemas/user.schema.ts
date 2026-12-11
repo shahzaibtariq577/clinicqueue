@@ -7,12 +7,15 @@ export const createUserSchema = z.object({
   password: z.string().min(8).max(100),
   role: z.enum(['receptionist', 'doctor']),
   speciality: z.string().trim().max(100).optional(),
+  // Consultation fee in whole rupees (doctors only). Only an admin can send this: the whole route is admin-only.
+  fee: z.number().int().min(1, 'Fee must be more than 0').max(1_000_000).optional(),
 });
 
 export const updateUserSchema = z
   .object({
     name: z.string().trim().min(2).max(100),
     speciality: z.string().trim().max(100),
+    fee: z.number().int().min(1, 'Fee must be more than 0').max(1_000_000),
     isActive: z.boolean(),
     password: z.string().min(8).max(100),
   })

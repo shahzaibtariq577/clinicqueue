@@ -81,3 +81,13 @@ export function formatSpan(from: string | null | undefined, to: string | null | 
   const minutes = Math.max(0, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60000));
   return formatWait(minutes);
 }
+
+/** "11 Dec 2026, 04:48 PM" in clinic time. */
+export function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString('en-GB', {
+    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true, timeZone: CLINIC_TZ,
+  });
+}
+
+/** 18000 -> "Rs 18,000" */
+export const rupees = (n: number): string => `Rs ${Math.round(n).toLocaleString('en-US')}`;

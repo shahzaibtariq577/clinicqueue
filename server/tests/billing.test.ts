@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { app } from '../src/app';
 import { bearer } from './helpers';
-import { clinicWithStaff, createVisit, newPatient, setStatus } from './phase2helpers';
+import { clinicWithStaff, createUnpaidVisit, newPatient, setStatus } from './phase2helpers';
 
 const setFee = (token: string, doctorFee: number) =>
   request(app).patch('/api/clinic/settings').set(bearer(token)).send({ doctorFee });
@@ -13,7 +13,7 @@ async function setup(fee = 1000) {
   const staff = await clinicWithStaff();
   await setFee(staff.admin.token, fee);
   const patient = await newPatient(staff.reception.token);
-  const visit = await createVisit(staff.reception.token, patient.id, staff.doctor.id);
+  const visit = await createUnpaidVisit(staff.reception.token, patient.id, staff.doctor.id);
   return { ...staff, visitId: visit.body.visit.id as string };
 }
 
