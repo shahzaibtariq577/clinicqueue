@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import PrescriptionPanel from '../components/PrescriptionPanel';
 import { formatClock, formatDay, formatWait, waitMinutes } from '../format';
 import { useNow, useTodayVisits } from '../hooks/useTodayVisits';
 import { HistoryResponse, Visit, VisitStatus } from '../types';
@@ -52,6 +53,8 @@ export default function Doctor() {
   const currentPatientId = current?.patient?.id ?? '';
   const canWriteNotes = current?.status === 'in_consultation' || current?.status === 'done';
   const dirty = notes !== savedNotes;
+  // True while the prescription form has changes that are not saved yet (reported by PrescriptionPanel).
+  const rxDirty = useRef(false);
 
   // When the doctor moves to another patient, load that visit's notes into the box.
   // (Not on every reload: a reload must never wipe what the doctor is typing.)
@@ -131,6 +134,7 @@ export default function Doctor() {
   /** Switches the right-hand side to another patient; unsaved notes are saved first. */
   const select = async (id: string) => {
     if (id === currentId) return;
+    if (rxDirty.current && !window.confirm('The prescription is not saved. Leave without saving?')) return;
     if (dirty && canWriteNotes) {
       setBusy(true);
       const ok = await saveNotes();
@@ -301,6 +305,10 @@ export default function Doctor() {
                 <button type="button" className="small" disabled={busy || !canWriteNotes || !dirty} onClick={onSaveClick}>Save notes</button>
                 {dirty && <span className="muted">Not saved yet</span>}
               </div>
+
+              {canWriteNotes && (
+                <PrescriptionPanel key={current.id} visitId={current.id} onDirtyChange={(d) => { rxDirty.current = d; }} />
+              )}
 
               <div className="peek">
                 <div className="peek-head">

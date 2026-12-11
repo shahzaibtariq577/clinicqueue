@@ -1,0 +1,20 @@
+/* Prescription panel (doctor screen) and its print sheet. The sheet reuses the .receipt style from billing.css. */
+.rx-panel { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--border); }
+.rx-panel h3 { margin: 0 0 8px; }
+.rx-row { display: grid; grid-template-columns: minmax(140px, 2fr) minmax(80px, 1fr) minmax(90px, 1fr) 72px minmax(120px, 2fr) auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+.rx-row input { margin: 0; min-width: 0; }
+.rx-row button { margin: 0; }
+.rx-advice { min-height: 70px; resize: vertical; font-family: inherit; }
+@media (max-width: 900px) {
+  .rx-row { grid-template-columns: 1fr 1fr; }
+  .rx-row .rx-name, .rx-row .rx-note { grid-column: 1 / -1; }
+}
+
+.receipt.rx { width: min(560px, 94vw); }
+.rx-mark { font-size: 28px; font-weight: 700; color: #3730a3; margin: 12px 0 4px; font-family: Georgia, serif; }
+.rx-list { margin: 0 0 12px; padding-left: 22px; }
+.rx-list li { padding: 6px 0; border-bottom: 1px dashed #cbd5e1; }
+.rx-detail { color: #64748b; font-size: 13px; }
+.rx-advice-print { margin: 12px 0; white-space: pre-wrap; }
+.rx-sign { display: flex; justify-content: flex-end; margin: 36px 0 12px; }
+.rx-sign span { min-width: 180px; padding-top: 4px; border-top: 1px solid #0f172a; text-align: center; font-size: 13px; }
