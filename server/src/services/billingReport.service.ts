@@ -8,7 +8,7 @@ import { AppError } from '../utils/AppError';
 import { DayRange, dateFilter } from '../utils/billingRange';
 import { toCsv } from '../utils/csv';
 import { clinicDateTime, readablePhone, receiptLabel } from '../utils/money';
-import { todayString } from '../utils/date';
+import { addDays, todayString } from '../utils/date';
 
 // Everything here only READS bills. Reports, exports and receipts can never change a payment.
 // Every query is filtered by the clinicId that comes from the login token (never from the browser).
@@ -16,6 +16,8 @@ import { todayString } from '../utils/date';
 export const METHOD_LABEL: Record<PayMethod, string> = {
   cash: 'Cash',
   bank_transfer: 'Bank Transfer',
+  easypaisa: 'Easypaisa',
+  jazzcash: 'JazzCash',
   card: 'Card',
   other: 'Other',
   online: 'Online wallet (old)',
@@ -91,6 +93,39 @@ export function summarizePayments(records: PaymentRecord[]): Summary {
   };
 }
 
+/** Collection for each day of the range (days without payments are 0). At most the last 62 days. */
+export function dailyTotals(records: Pick<PaymentRecord, 'date' | 'amount'>[], from: string | null, to: string | null) {
+  const days = records.map((r) => r.date).sort();
+  const start = from ?? days[0];
+  const end = to ?? days[days.length - 1];
+  if (!records.length || !start || !end) return [];
+  const sums = new Map<string, number>();
+  for (const r of records) sums.set(r.date, (sums.get(r.date) ?? 0) + r.amount);
+  const out: { date: string; collection: number }[] = [];
+  for (let day = end; day >= start && out.length < 62; day = addDays(day, -1)) {
+    out.unshift({ date: day, collection: sums.get(day) ?? 0 });
+  }
+  return out;
+}
+
+/** Search by patient name, phone, receipt number ("R-00012" or "12") or token ("#3" or "3"). */
+export function matchesSearch(r: PaymentRecord, search: string): boolean {
+  const q = search.trim().toLowerCase();
+  if (!q) return true;
+  if (q.startsWith('#')) return r.token === Number(q.slice(1));
+  const receipt = /^r-?(\d+)$/.exec(q);
+  if (receipt) return r.receiptNumber === Number(receipt[1]);
+  if (/^[\d\s+-]+$/.test(q)) {
+    const digits = q.replace(/\D/g, '');
+    const asNumber = Number(digits);
+    if (digits.length < 4) return r.token === asNumber || r.receiptNumber === asNumber;
+    const phone = r.patientPhone.replace(/\D/g, '');
+    const local = readablePhone(r.patientPhone).replace(/\D/g, '');
+    return phone.includes(digits) || local.includes(digits) || r.receiptNumber === asNumber;
+  }
+  return r.patientName.toLowerCase().includes(q);
+}
+
 /** All payments of the range, newest first, with patient and doctor names. */
 export async function loadPayments(clinicId: string, range: Pick<DayRange, 'from' | 'to'>): Promise<PaymentRecord[]> {
   const bills = await Bill.find({ clinicId, ...dateFilter(range) })
@@ -157,13 +192,14 @@ export async function getSummary(clinicId: string, range: DayRange) {
       averageFee: selected.averageFee, // follows the selected date range
     },
     selected: { collection: selected.collection, payments: selected.payments, averageFee: selected.averageFee },
+    daily: dailyTotals(records, range.from, range.to),
     byDoctor: selected.byDoctor,
     byMethod: selected.byMethod,
   };
 }
 
-export async function getPayments(clinicId: string, range: DayRange, page: number, pageSize: number) {
-  const records = await loadPayments(clinicId, range);
+export async function getPayments(clinicId: string, range: DayRange, page: number, pageSize: number, search = '') {
+  const records = (await loadPayments(clinicId, range)).filter((r) => matchesSearch(r, search));
   const total = records.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);

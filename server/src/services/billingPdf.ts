@@ -193,7 +193,7 @@ export function buildReceiptPdf(r: ReceiptData): Buffer {
   const MID = doc.width / 2;
   let y = 56;
 
-  doc.text(page, MID, y, (r.clinic.name || 'Clinic').toUpperCase(), { size: 18, bold: true, color: BRAND, align: 'center' });
+  doc.text(page, MID, y, (r.clinic.name || 'Clinic').toUpperCase(), { size: 22, bold: true, color: BRAND, align: 'center' });
   y += 18;
   const contact = [r.clinic.address, r.clinic.phone].filter(Boolean).join('  |  ');
   if (contact) {
@@ -204,10 +204,11 @@ export function buildReceiptPdf(r: ReceiptData): Buffer {
   doc.text(page, MID, y, 'PAYMENT RECEIPT', { size: 11, bold: true, color: GREY, align: 'center' });
   y += 10;
   doc.line(page, M, y, RIGHT, y, 1.5, BRAND);
-  y += 26;
+  y += 22;
+  doc.text(page, MID, y, `Receipt number ${r.receipt}`, { size: 13, bold: true, color: INK, align: 'center' });
+  y += 28;
 
   const lines: [string, string, boolean?][] = [
-    ['Receipt number', r.receipt],
     ['Date and time', r.paidAtText],
     ['Patient', r.patientName],
     ...(r.patientPhone ? ([['Patient phone', r.patientPhone]] as [string, string][]) : []),
@@ -215,10 +216,15 @@ export function buildReceiptPdf(r: ReceiptData): Buffer {
     ['Token number', `#${r.token}`],
     ['Consultation fee', rs(r.fee)],
     ...(r.discount > 0 ? ([['Discount', `- ${rs(r.discount)}`]] as [string, string][]) : []),
-    ['Amount paid', rs(r.amount), true],
     ['Payment method', r.methodLabel],
+    ['Amount paid', rs(r.amount), true],
   ];
   for (const [label, value, strong] of lines) {
+    if (label === 'Consultation fee') {
+      doc.text(page, M, y + 4, 'PAYMENT SUMMARY', { size: 10, bold: true, color: BRAND });
+      doc.line(page, M, y + 11, RIGHT, y + 11, 1, BRAND);
+      y += 30;
+    }
     doc.text(page, M, y, label, { size: 10.5, color: GREY });
     doc.text(page, RIGHT, y, fitText(value, 220, strong ? 14 : 10.5, !!strong), {
       size: strong ? 14 : 10.5,

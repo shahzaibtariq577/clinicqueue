@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { authenticate } from '../middleware/auth';
 import { requireRole } from '../middleware/role';
 import { validate } from '../middleware/validate';
-import { PAY_METHODS } from '../models/Bill';
+import { NEW_PAY_METHODS } from '../models/Bill';
 import * as billing from '../services/billing.service';
 import { buildReceiptPdf, buildReportPdf } from '../services/billingPdf';
 import * as reports from '../services/billingReport.service';
@@ -15,7 +15,7 @@ import { asyncHandler } from '../utils/asyncHandler';
 const collectSchema = z.object({
   visitId: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid visit'),
   discount: z.number().int().min(0).max(1_000_000).default(0),
-  method: z.enum(PAY_METHODS),
+  method: z.enum(NEW_PAY_METHODS),
   proof: z.string().max(900_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, 'Invalid screenshot').optional(),
 });
 
@@ -46,7 +46,7 @@ router.get('/summary', requireRole('admin'), asyncHandler(async (req, res) => {
 router.get('/payments', requireRole('admin'), asyncHandler(async (req, res) => {
   const range = readRange(req.query);
   const page = Math.max(1, Number.parseInt(String(req.query.page ?? '1'), 10) || 1);
-  res.json(await reports.getPayments(req.auth!.clinicId, range, page, 25));
+  res.json(await reports.getPayments(req.auth!.clinicId, range, page, 25, String(req.query.q ?? '').slice(0, 60)));
 }));
 
 router.get('/export.csv', requireRole('admin'), asyncHandler(async (req, res) => {

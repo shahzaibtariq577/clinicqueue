@@ -48,18 +48,13 @@ export default function ReceiptView({ receiptNumber, onClose }: Props) {
     }
   }
 
-  const rows: [string, string, boolean?][] = receipt
+  const rows: [string, string][] = receipt
     ? [
-        ['Receipt no', receipt.receipt],
         ['Date and time', formatDateTime(receipt.paidAt)],
         ['Patient', receipt.patientName],
         ...(receipt.patientPhone ? ([['Patient phone', receipt.patientPhone]] as [string, string][]) : []),
         ['Doctor', receipt.doctorName],
         ['Token', `#${receipt.token}`],
-        ['Consultation fee', rupees(receipt.fee)],
-        ...(receipt.discount > 0 ? ([['Discount', `- ${rupees(receipt.discount)}`]] as [string, string][]) : []),
-        ['Amount paid', rupees(receipt.amount), true],
-        ['Payment method', receipt.methodLabel],
       ]
     : [];
 
@@ -72,13 +67,20 @@ export default function ReceiptView({ receiptNumber, onClose }: Props) {
           <h2>{receipt.clinic.name}</h2>
           <p className="receipt-sub">{[receipt.clinic.address, receipt.clinic.phone].filter(Boolean).join(' | ')}</p>
           <p className="receipt-title">Payment receipt</p>
+          <p className="receipt-no">Receipt no <b>{receipt.receipt}</b></p>
           <dl>
-            {rows.map(([label, value, strong]) => (
-              <div key={label} className={strong ? 'strong' : undefined}>
+            {rows.map(([label, value]) => (
+              <div key={label}>
                 <dt>{label}</dt>
                 <dd>{value}</dd>
               </div>
             ))}
+          </dl>
+          <dl className="receipt-summary">
+            <div><dt>Consultation fee</dt><dd>{rupees(receipt.fee)}</dd></div>
+            {receipt.discount > 0 && <div><dt>Discount</dt><dd>- {rupees(receipt.discount)}</dd></div>}
+            <div><dt>Payment method</dt><dd>{receipt.methodLabel}</dd></div>
+            <div className="strong"><dt>Amount paid</dt><dd>{rupees(receipt.amount)}</dd></div>
           </dl>
           <div className="receipt-foot">
             <p>Thank you! Please keep this receipt.</p>

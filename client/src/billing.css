@@ -44,3 +44,18 @@ button.chip.on:hover { background: var(--navy-hover); }
   .bill-actions input, .bill-actions select { width: 100%; }
   .bill-actions { width: 100%; }
 }
+
+.receipt h2 { font-size: 24px; font-weight: 800; }
+.receipt-no { text-align: center; font-size: 15px; margin: 10px 0; }
+.receipt-no b { display: block; font-size: 20px; }
+.receipt-summary { margin-top: 12px !important; padding: 4px 12px; border: 2px solid #3730a3; border-radius: 10px; }
+.receipt .receipt-summary .strong dd { font-size: 20px; }
+.bill-search { display: grid; gap: 4px; margin-bottom: 12px; max-width: 460px; }
+.bill-chart { margin: 0 0 16px; min-width: 0; }
+.bill-chart figcaption { font-weight: 600; margin-bottom: 8px; }
+.bill-bars { display: flex; gap: 6px; overflow-x: auto; }
+.bill-bar { flex: 1 0 34px; max-width: 56px; text-align: center; }
+.bill-bar-track { display: flex; align-items: flex-end; height: 120px; border-bottom: 1px solid #cbd5e1; }
+.bill-bar-track i { display: block; width: 100%; background: #4f46e5; border-radius: 4px 4px 0 0; }
+.bill-bar small { font-size: 11px; color: #64748b; }
+@media print { .receipt { width: 100%; max-width: 380px; } .receipt dl div { break-inside: avoid; padding: 5px 0; } }

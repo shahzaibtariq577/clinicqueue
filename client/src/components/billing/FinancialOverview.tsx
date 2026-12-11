@@ -4,6 +4,7 @@ import { useAuth } from '../../AuthContext';
 import { formatDateTime, rupees } from '../../format';
 import { Column, DataTable, FormField, Pagination, StatCard, useToast } from '../../ui';
 import '../../billing.css';
+import { useDebounced } from '../../hooks/useDebounced';
 import { PaymentRow, PaymentsPage, RANGE_CHOICES, RangePreset, Summary } from './billingTypes';
 
 const todayInPakistan = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
@@ -24,6 +25,8 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
   const [from, setFrom] = useState(todayInPakistan());
   const [to, setTo] = useState(todayInPakistan());
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const query_q = useDebounced(search.trim(), 350);
 
   const [summary, setSummary] = useState<Summary | null>(null);
   const [payments, setPayments] = useState<PaymentsPage | null>(null);
@@ -45,7 +48,7 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
     try {
       const [s, p] = await Promise.all([
         api<Summary>(`/billing/summary?${query}`),
-        api<PaymentsPage>(`/billing/payments?${query}&page=${page}`),
+        api<PaymentsPage>(`/billing/payments?${query}&page=${page}&q=${encodeURIComponent(query_q)}`),
       ]);
       setSummary(s);
       setPayments(p);
@@ -55,7 +58,7 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [query, page, rangeError, refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [query, page, query_q, rangeError, refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void load();
@@ -171,6 +174,25 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
           </p>
         )}
 
+        {summary && !error && summary.daily.length > 0 && (
+          <figure className="bill-chart">
+            <figcaption>Daily collection{summary.daily.length === 62 ? ' (last 62 days of this range)' : ''}</figcaption>
+            <div className="bill-bars">
+              {summary.daily.map((d) => {
+                const max = Math.max(1, ...summary.daily.map((x) => x.collection));
+                const text = `${d.date.slice(8)}/${d.date.slice(5, 7)}`;
+                return (
+                  <div key={d.date} className="bill-bar" title={`${text}: ${rupees(d.collection)}`} aria-label={`${text}: ${rupees(d.collection)}`} role="img">
+                    <span className="bill-bar-track"><i style={{ height: `${(d.collection / max) * 100}%` }} /></span>
+                    <small>{text}</small>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="muted">Highest day: {rupees(Math.max(...summary.daily.map((x) => x.collection)))}</p>
+          </figure>
+        )}
+
         <div className="bill-two-col">
           <div>
             <h3>Doctor-wise collection</h3>
@@ -204,7 +226,12 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
       <section className="card mt" aria-labelledby="tx-title">
         <div className="bill-section-head">
           <h2 id="tx-title">Payments</h2>
-          {payments && <span className="muted">{payments.total} in this range</span>}
+          {payments && <span className="muted">{payments.total} {query_q ? 'found' : 'in this range'}</span>}
+        </div>
+        <div className="bill-search no-print">
+          <input type="search" aria-label="Search payments" placeholder="Search name, phone, receipt (R-00012) or token (#3)"
+            value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+          <small className="muted">Searches the selected date range. Choose "All records" to find old receipts.</small>
         </div>
         <DataTable
           columns={paymentColumns}
@@ -214,7 +241,7 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
           error={error}
           onRetry={load}
           caption="Payment transactions"
-          empty={{ title: 'No payments in this range', text: 'Try another date range.' }}
+          empty={{ title: query_q ? 'No matching payment' : 'No payments in this range', text: 'Try another search or date range.' }}
         />
         {payments && (
           <Pagination page={payments.page} pageSize={payments.pageSize} total={payments.total} onPageChange={setPage} />

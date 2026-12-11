@@ -1,11 +1,13 @@
 // Shapes of the data the billing endpoints send (see server/src/routes/billing.routes.ts).
 
-export type PayMethod = 'cash' | 'bank_transfer' | 'card' | 'other' | 'online';
+export type PayMethod = 'cash' | 'bank_transfer' | 'easypaisa' | 'jazzcash' | 'card' | 'other' | 'online';
 
 /** Methods the receptionist can choose. ('online' only exists on old payments.) */
 export const METHOD_CHOICES: { value: PayMethod; label: string }[] = [
   { value: 'cash', label: 'Cash' },
   { value: 'bank_transfer', label: 'Bank Transfer' },
+  { value: 'easypaisa', label: 'Easypaisa' },
+  { value: 'jazzcash', label: 'JazzCash' },
   { value: 'card', label: 'Card' },
   { value: 'other', label: 'Other' },
 ];
@@ -13,6 +15,8 @@ export const METHOD_CHOICES: { value: PayMethod; label: string }[] = [
 export const METHOD_LABEL: Record<PayMethod, string> = {
   cash: 'Cash',
   bank_transfer: 'Bank Transfer',
+  easypaisa: 'Easypaisa',
+  jazzcash: 'JazzCash',
   card: 'Card',
   other: 'Other',
   online: 'Online wallet (old)',
@@ -33,6 +37,7 @@ export interface Summary {
   range: { preset: RangePreset; from: string | null; to: string | null; label: string; fileLabel: string };
   cards: { todayCollection: number; monthCollection: number; paymentsToday: number; averageFee: number };
   selected: { collection: number; payments: number; averageFee: number };
+  daily: { date: string; collection: number }[];
   byDoctor: { doctorId: string; doctorName: string; patients: number; collection: number }[];
   byMethod: { method: PayMethod; label: string; payments: number; collection: number }[];
 }

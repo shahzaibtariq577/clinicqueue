@@ -2,7 +2,9 @@ import { Schema, Types, model } from 'mongoose';
 
 // 'cash', 'bank_transfer', 'card' and 'other' are offered on the Billing page.
 // 'online' is the old "Easypaisa / JazzCash" value: it stays valid so old payments keep working.
-export const PAY_METHODS = ['cash', 'bank_transfer', 'card', 'other', 'online'] as const;
+export const PAY_METHODS = ['cash', 'bank_transfer', 'easypaisa', 'jazzcash', 'card', 'other', 'online'] as const;
+/** Methods allowed for NEW payments. 'online' is only kept for old records. */
+export const NEW_PAY_METHODS = ['cash', 'bank_transfer', 'easypaisa', 'jazzcash', 'card', 'other'] as const;
 export type PayMethod = (typeof PAY_METHODS)[number];
 
 export interface IBill {
