@@ -10,6 +10,7 @@ import * as reports from '../services/billingReport.service';
 import { rangeQuerySchema, resolveRange } from '../utils/billingRange';
 import { Clinic } from '../models/Clinic';
 import { AppError } from '../utils/AppError';
+import { notifyVisitChanged } from '../sockets/emit';
 import { asyncHandler } from '../utils/asyncHandler';
 
 const collectSchema = z.object({
@@ -27,7 +28,8 @@ router.get('/today', asyncHandler(async (req, res) => {
 }));
 
 router.post('/', validate(collectSchema), asyncHandler(async (req, res) => {
-  await billing.collect(req.auth!.clinicId, req.auth!.userId, req.body);
+  const visit = await billing.collect(req.auth!.clinicId, req.auth!.userId, req.body);
+  await notifyVisitChanged(visit); // tell the doctor screen and tracking links at once
   res.status(201).json(await billing.today(req.auth!.clinicId));
 }));
 

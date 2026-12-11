@@ -1,3 +1,4 @@
+import { Bill } from '../models/Bill';
 import { Clinic } from '../models/Clinic';
 import { User } from '../models/User';
 import { IVisit, Visit } from '../models/Visit';
@@ -17,12 +18,19 @@ export interface PublicTracking {
   patientsAhead: number; // waiting or called, same doctor, same day, lower token
   nowServing: number | null; // token that is in consultation right now
   estimatedWait: WaitEstimate | null; // a rough range in minutes; null when the token is not waiting
+  paymentPending?: true; // only present while this token still has to pay the fee
 }
 
 type VisitLike = Pick<IVisit, 'clinicId' | 'doctorId' | 'date' | 'trackingId' | 'tokenNumber' | 'status'>;
 
 /** Active = still waiting for the doctor (waiting or called). */
 const WAITING_STATUSES = ['waiting', 'called'] as const;
+
+/** Ids of the visits that have paid on this day. */
+async function paidVisitIds(visit: VisitLike): Promise<Set<string>> {
+  const ids = await Bill.distinct('visitId', { clinicId: visit.clinicId, date: visit.date });
+  return new Set(ids.map(String));
+}
 
 async function loadNames(visit: VisitLike) {
   const [clinic, doctor] = await Promise.all([
@@ -86,7 +94,7 @@ export async function getPublicTracking(trackingId: string): Promise<PublicTrack
   const visit = await Visit.findOne({ trackingId });
   if (!visit) throw new AppError(404, 'Token not found');
 
-  const [names, serving, waiting] = await Promise.all([
+  const [names, serving, waiting, paid] = await Promise.all([
     loadNames(visit),
     nowServing(visit),
     Visit.find({
@@ -94,10 +102,14 @@ export async function getPublicTracking(trackingId: string): Promise<PublicTrack
       doctorId: visit.doctorId,
       date: visit.date,
       status: { $in: WAITING_STATUSES },
-    }).select('tokenNumber'),
+    }).select('tokenNumber status'),
+    paidVisitIds(visit),
   ]);
 
-  const ahead = aheadOf(visit, waiting.map((w) => w.tokenNumber));
+  // Same rule as the doctor's queue: a waiting patient counts only after paying.
+  const inQueue = waiting.filter((w) => w.status === 'called' || paid.has(String(w._id)));
+  const unpaid = visit.status === 'waiting' && !paid.has(String(visit._id));
+  const ahead = unpaid ? 0 : aheadOf(visit, inQueue.map((w) => w.tokenNumber));
   const minutes = await consultMinutes(visit, names.defaultMinutes);
 
   return {
@@ -106,7 +118,8 @@ export async function getPublicTracking(trackingId: string): Promise<PublicTrack
     status: visit.status,
     patientsAhead: ahead,
     nowServing: serving,
-    estimatedWait: waitFor(visit, ahead, serving, minutes),
+    estimatedWait: unpaid ? null : waitFor(visit, ahead, serving, minutes),
+    ...(unpaid ? { paymentPending: true as const } : {}),
   };
 }
 
@@ -115,7 +128,7 @@ export async function getPublicTracking(trackingId: string): Promise<PublicTrack
  * with the same doctor today (their position or the "now serving" token may have changed).
  */
 export async function snapshotsAfterChange(changed: VisitLike): Promise<{ trackingId: string; data: PublicTracking }[]> {
-  const [names, serving, waiting] = await Promise.all([
+  const [names, serving, waiting, paid] = await Promise.all([
     loadNames(changed),
     nowServing(changed),
     Visit.find({
@@ -124,8 +137,10 @@ export async function snapshotsAfterChange(changed: VisitLike): Promise<{ tracki
       date: changed.date,
       status: { $in: WAITING_STATUSES },
     }).select('tokenNumber trackingId status'),
+    paidVisitIds(changed),
   ]);
-  const waitingTokens = waiting.map((w) => w.tokenNumber);
+  const waitingTokens = waiting.filter((w) => w.status === 'called' || paid.has(String(w._id))).map((w) => w.tokenNumber);
+  const unpaidIds = new Set(waiting.filter((w) => w.status === 'waiting' && !paid.has(String(w._id))).map((w) => w.trackingId));
   const minutes = await consultMinutes(changed, names.defaultMinutes);
 
   const targets: VisitLike[] = waiting.map((w) => ({
@@ -139,7 +154,8 @@ export async function snapshotsAfterChange(changed: VisitLike): Promise<{ tracki
   if (!targets.some((t) => t.trackingId === changed.trackingId)) targets.push(changed); // e.g. just finished
 
   return targets.map((t) => {
-    const ahead = aheadOf(t, waitingTokens);
+    const unpaid = unpaidIds.has(t.trackingId);
+    const ahead = unpaid ? 0 : aheadOf(t, waitingTokens);
     return {
       trackingId: t.trackingId,
       data: {
@@ -148,7 +164,8 @@ export async function snapshotsAfterChange(changed: VisitLike): Promise<{ tracki
         status: t.status,
         patientsAhead: ahead,
         nowServing: serving,
-        estimatedWait: waitFor(t, ahead, serving, minutes),
+        estimatedWait: unpaid ? null : waitFor(t, ahead, serving, minutes),
+        ...(unpaid ? { paymentPending: true as const } : {}),
       },
     };
   });

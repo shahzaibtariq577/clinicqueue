@@ -13,6 +13,7 @@ interface Tracking {
   doctorName: string;
   tokenNumber: number;
   status: VisitStatus;
+  paymentPending?: boolean;
   patientsAhead: number;
   nowServing: number | null;
   estimatedWait: { minMinutes: number; maxMinutes: number } | null;
@@ -33,7 +34,9 @@ function Message({ t }: { t: Tracking }) {
     default:
       return (
         <div className="track-box waiting">
-          {t.patientsAhead === 0
+          {t.paymentPending
+            ? 'Please pay the fee at reception to join the doctor’s queue.'
+            : t.patientsAhead === 0
             ? 'You are next. Please stay nearby.'
             : t.patientsAhead === 1
               ? '1 patient is ahead of you.'

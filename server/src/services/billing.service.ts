@@ -91,6 +91,7 @@ export async function collect(
     if ((err as { code?: number }).code === 11000) throw new AppError(409, 'This visit is already paid');
     throw err;
   }
+  return visit;
 }
 
 export async function proof(clinicId: string, visitId: string) {
