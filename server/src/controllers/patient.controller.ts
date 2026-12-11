@@ -21,7 +21,7 @@ export async function update(req: Request, res: Response) {
   res.json({ patient: await patientService.updatePatient(req.auth!.clinicId, req.params.id, req.body) });
 }
 
-/** The whole patient list as a CSV file to save (admin only, see the route). */
+/** The whole patient list as a CSV file to save (admin and receptionist, see the route). */
 export async function exportCsv(req: Request, res: Response) {
   const csv = await patientService.patientsCsv(req.auth!.clinicId);
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');

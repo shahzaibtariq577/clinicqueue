@@ -1,0 +1,28 @@
+.bill-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+.bill-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bill-actions input { width: 110px; margin: 0; }
+.bill-actions select, .bill-actions button { width: auto; margin: 0; }
+.receipt { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 100; width: min(380px, 92vw); max-height: 90vh; overflow: auto; padding: 20px; background: #fff; color: #000; border: 0; border-radius: 14px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.4); }
+.receipt-buttons { display: flex; gap: 8px; }
+.receipt img { max-width: 100%; }
+.receipt h2 { text-align: center; text-transform: uppercase; color: #3730a3; margin: 0; }
+.receipt-sub, .receipt-title { text-align: center; color: #64748b; font-size: 13px; margin: 4px 0; text-transform: uppercase; }
+.receipt-title { letter-spacing: 1px; padding-bottom: 12px; border-bottom: 2px solid #3730a3; }
+.receipt dl { margin: 0; }
+.receipt dl div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px dashed #cbd5e1; }
+.receipt dt { color: #64748b; }
+.receipt dd { margin: 0; text-align: right; }
+.receipt .strong dt, .receipt .strong dd { color: #0f172a; font-weight: 700; }
+.receipt-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 14px 0; font-size: 12px; color: #64748b; }
+.stamp { display: flex; flex-direction: column; align-items: center; padding: 6px 14px; border: 3px solid #b91c1c; border-radius: 8px; color: #b91c1c; text-transform: uppercase; transform: rotate(-10deg); }
+.stamp b { font-size: 26px; letter-spacing: 2px; }
+.receipt-buttons { justify-content: center; }
+.bill-upload { cursor: pointer; color: #2563eb; }
+.bill-upload input { display: block; width: 210px; }
+@media print {
+  .receipt { -webkit-print-color-adjust: exact; print-color-adjust: exact; max-height: none; }
+  body:has(.receipt) * { visibility: hidden; }
+  body:has(.receipt) .receipt, body:has(.receipt) .receipt * { visibility: visible; }
+  .receipt { box-shadow: none; border: 0; top: 0; left: 0; transform: none; }
+  .receipt-buttons { display: none; }
+}

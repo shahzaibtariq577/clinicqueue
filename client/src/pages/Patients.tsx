@@ -60,7 +60,7 @@ function PatientFields({ form, errors, onChange, idPrefix }: { form: FormState; 
 export default function Patients() {
   const toast = useToast();
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const canExport = user?.role === 'admin' || user?.role === 'receptionist';
   const [params, setParams] = useSearchParams();
   const [exporting, setExporting] = useState(false);
 
@@ -170,7 +170,7 @@ export default function Patients() {
     }
   };
 
-  // Admin only (the server refuses everyone else): the whole patient list as a CSV file.
+  // Admin and receptionist (the server refuses the doctor): the whole patient list as a CSV file.
   const exportCsv = async () => {
     setExporting(true);
     try {
@@ -204,7 +204,7 @@ export default function Patients() {
       <PageHeader title="Patients" subtitle="Search first. If the patient is already saved, you do not need to add them again."
         actions={
           <>
-            {isAdmin && (
+            {canExport && (
               <button type="button" className="secondary" onClick={exportCsv} disabled={exporting}>
                 {exporting ? 'Preparing...' : 'Export CSV'}
               </button>

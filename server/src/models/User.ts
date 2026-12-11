@@ -12,6 +12,7 @@ const userSchema = new Schema(
     role: { type: String, enum: ROLES, required: true },
     isActive: { type: Boolean, default: true },
     speciality: { type: String, trim: true },
+    fee: { type: Number, min: 1 }, // doctors only; empty means the clinic default
   },
   { timestamps: true }
 );

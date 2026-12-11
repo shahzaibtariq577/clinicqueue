@@ -30,13 +30,15 @@ describe('GET /api/patients/export/csv: who can open it', () => {
     expect((await request(app).get(URL)).status).toBe(401);
   });
 
-  it('refuses the receptionist (403) and sends no names or phones', async () => {
+  it('gives the receptionist the same file as the admin', async () => {
     const c = await clinicWithStaff();
-    const p = await newPatient(c.reception.token, { name: 'Secret Patient' });
-    const res = await exportCsv(c.reception.token);
-    expect(res.status).toBe(403);
-    expect(JSON.stringify(res.body)).not.toContain('Secret Patient');
-    expect(p.res.status).toBe(201);
+    await newPatient(c.reception.token, { name: 'Shared Patient' });
+    const admin = await exportCsv(c.admin.token);
+    const reception = await exportCsv(c.reception.token);
+    expect(reception.status).toBe(200);
+    expect(reception.headers['content-type']).toMatch(/^text\/csv/);
+    expect(reception.body).toBe(admin.body);
+    expect(reception.body as string).toContain('Shared Patient');
   });
 
   it('refuses the doctor (403)', async () => {
@@ -153,20 +155,29 @@ describe('GET /api/patients/export/csv: clinic isolation', () => {
 });
 
 describe('patient export: the role check is on the server', () => {
-  // If requireRole('admin') is removed from the route, the receptionist and the doctor get the
-  // whole patient list (200) and this test fails.
-  it('gives the admin the file and everyone else a 403 for the same data', async () => {
+  // If requireRole(...) is removed from the route, the doctor gets the whole patient list (200)
+  // and this test fails.
+  it('gives admin and receptionist the file and the doctor a 403 for the same data', async () => {
     const c = await clinicWithStaff();
     await newPatient(c.reception.token, { name: 'Private Name' });
 
-    const admin = await exportCsv(c.admin.token);
-    expect(admin.status).toBe(200);
-    expect(admin.body as string).toContain('Private Name');
-
-    for (const token of [c.reception.token, c.doctor.token]) {
+    for (const token of [c.admin.token, c.reception.token]) {
       const res = await exportCsv(token);
-      expect(res.status).toBe(403);
-      expect(JSON.stringify(res.body)).not.toContain('Private Name');
+      expect(res.status).toBe(200);
+      expect(res.body as string).toContain('Private Name');
     }
+
+    const doctor = await exportCsv(c.doctor.token);
+    expect(doctor.status).toBe(403);
+    expect(JSON.stringify(doctor.body)).not.toContain('Private Name');
+  });
+
+  it('keeps a receptionist inside their own clinic', async () => {
+    const mine = await clinicWithStaff();
+    const other = await clinicWithStaff();
+    await newPatient(other.reception.token, { name: 'Other Clinic Patient' });
+    const body = (await exportCsv(mine.reception.token)).body as string;
+    expect(lines(body)).toEqual([HEADER]);
+    expect(body).not.toContain('Other Clinic Patient');
   });
 });

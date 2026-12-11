@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import authRoutes from './auth.routes';
+import billingRoutes from './billing.routes';
 import clinicRoutes from './clinic.routes';
 import doctorRoutes from './doctor.routes';
 import doctorScreenRoutes from './doctorScreen.routes';
@@ -15,6 +16,7 @@ router.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 router.use('/auth', authRoutes);
+router.use('/billing', billingRoutes);
 router.use('/users', userRoutes);
 router.use('/clinic', clinicRoutes);
 router.use('/doctors', doctorRoutes);

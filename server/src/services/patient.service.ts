@@ -77,7 +77,7 @@ function csvPhone(phone: string): string {
 
 /**
  * Every patient of this clinic as CSV text (name, phone, age, gender, day added), A to Z.
- * Only this clinic's patients are read. The route allows the admin only: the file holds names and phones.
+ * Only this clinic's patients are read. The route allows admin and receptionist only: the file holds names and phones.
  */
 export async function patientsCsv(clinicId: string): Promise<string> {
   const patients = await Patient.find({ clinicId: new Types.ObjectId(clinicId) })

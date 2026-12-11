@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { Clinic, useAuth } from '../AuthContext';
+import DoctorFees from '../components/DoctorFees';
 import '../settings.css';
 import { WeekDay, WorkingDay } from '../types';
 import { ErrorBanner, FormField, LoadingSkeleton, PageHeader, useToast } from '../ui';
@@ -261,6 +262,7 @@ export default function ClinicSettings() {
           {!dirty && <p className="muted">All changes are saved.</p>}
         </div>
       </form>
+      <DoctorFees />
     </div>
   );
 }

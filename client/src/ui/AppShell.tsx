@@ -18,6 +18,7 @@ const NAV: Record<Role, NavItem[]> = {
     { label: 'Overview', icon: 'home', to: '/' },
     { label: 'Patients', icon: 'users', to: '/patients' },
     { label: 'Tokens & Queue', icon: 'queue', to: '/queue' },
+    { label: 'Billing', icon: 'chart', to: '/billing' },
     { label: 'Reports', icon: 'chart', to: '/reports' },
     { label: 'Staff & Access', icon: 'shield', to: '/staff' },
     { label: 'Clinic Settings', icon: 'sliders', to: '/settings' },
@@ -26,6 +27,7 @@ const NAV: Record<Role, NavItem[]> = {
     { label: 'Dashboard', icon: 'home', to: '/' },
     { label: 'Patients', icon: 'users', to: '/patients' },
     { label: 'Tokens & Queue', icon: 'queue', to: '/queue' },
+    { label: 'Billing', icon: 'chart', to: '/billing' },
     { label: "Today's Report", icon: 'chart', to: '/reports' },
   ],
   doctor: [
