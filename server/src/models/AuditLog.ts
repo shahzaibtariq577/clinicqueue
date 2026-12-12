@@ -18,6 +18,7 @@ export const AUDIT_ACTIONS = [
   'visit.create',
   'visit.status_change',
   'visit.notes_update',
+  'visit.consultation_update',
   'appointment.book',
   'appointment.cancel',
   'appointment.reschedule',

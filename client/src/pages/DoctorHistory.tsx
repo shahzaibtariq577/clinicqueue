@@ -279,7 +279,18 @@ export default function DoctorHistory() {
               <dt>Finished</dt><dd>{formatClock(openVisit.completedAt)}</dd>
               <dt>Consultation time</dt><dd>{formatSpan(openVisit.startedAt, openVisit.completedAt)}</dd>
             </dl>
-            <h3 className="mt">Notes</h3>
+            <h3 className="mt">Clinical record</h3>
+            <p><b>Symptoms:</b> {openVisit.consultation?.symptoms.join(', ') || 'Not recorded'}</p>
+            <p><b>Diagnosis:</b> {openVisit.consultation?.diagnosis.join(', ') || 'Not recorded'}</p>
+            <p><b>Clinical history:</b> {openVisit.consultation?.clinicalHistory || 'Not recorded'}</p>
+            <p><b>Examination:</b> {openVisit.consultation?.examinationNotes || 'Not recorded'}</p>
+            <p><b>Treatment plan:</b> {openVisit.consultation?.treatmentPlan || 'Not recorded'}</p>
+            <p><b>Vitals:</b> {openVisit.consultation?.vitals ? Object.entries(openVisit.consultation.vitals).filter(([,v])=>v).map(([k,v])=>`${k}: ${v}`).join(' · ') || 'Not recorded' : 'Not recorded'}</p>
+            <p><b>Follow-up:</b> {[openVisit.consultation?.followUpDate,openVisit.consultation?.followUpInstructions].filter(Boolean).join(' · ') || 'Not recorded'}</p>
+            <h3 className="mt">Previous prescription</h3>
+            {openVisit.prescription?.items.length ? <ul className="history-rx">{openVisit.prescription.items.map((m,i)=><li key={i}><b>{m.name}</b> — {[m.dose,m.dosageForm,m.route,m.frequency,m.days?`${m.days} days`:'',m.quantity,m.instructions].filter(Boolean).join(' · ')}</li>)}</ul> : <p className="muted">No prescription recorded for this visit.</p>}
+            {openVisit.prescription?.advice && <p>{openVisit.prescription.advice}</p>}
+            <h3 className="mt">Additional notes</h3>
             <p className="record-notes">{openVisit.notes.trim() ? openVisit.notes : 'No notes were written.'}</p>
           </>
         )}

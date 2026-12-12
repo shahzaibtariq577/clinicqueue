@@ -51,8 +51,12 @@ async function toDto(clinicId: string, visit: NonNullable<Awaited<ReturnType<typ
             frequency: i.frequency,
             days: i.days ?? null,
             instructions: i.instructions,
+            dosageForm: i.dosageForm ?? '',
+            route: i.route ?? '',
+            quantity: i.quantity ?? '',
           })),
           advice: rx.advice,
+          versions: (rx.versions ?? []).map((v) => ({ savedAt: v.savedAt, items: v.items, advice: v.advice })),
           updatedAt: rx.updatedAt,
         }
       : null,
@@ -72,22 +76,32 @@ export async function save(auth: Auth, visitId: string, input: SavePrescriptionI
     throw new AppError(409, 'Start the consultation before writing a prescription');
   }
   try {
-    await Prescription.findOneAndUpdate(
-      { clinicId: auth.clinicId, visitId: visit._id },
-      {
-        $set: { items: input.items, advice: input.advice },
-        $setOnInsert: {
-          clinicId: new Types.ObjectId(auth.clinicId),
-          visitId: visit._id,
-          patientId: visit.patientId,
-          doctorId: visit.doctorId,
-          date: visit.date,
-        },
-      },
-      { new: true, upsert: true, runValidators: true }
-    );
+    const existing = await Prescription.findOne({ clinicId: auth.clinicId, visitId: visit._id });
+    if (existing) {
+      const previousItems = existing.items.map((item) => ({
+        name: item.name, dose: item.dose, dosageForm: item.dosageForm ?? '', route: item.route ?? '',
+        frequency: item.frequency, days: item.days ?? null, quantity: item.quantity ?? '', instructions: item.instructions,
+      }));
+      existing.set('versions', [
+        ...(existing.versions ?? []),
+        { items: previousItems, advice: existing.advice, savedAt: new Date(), savedBy: new Types.ObjectId(auth.userId) },
+      ]);
+      existing.set('items', input.items);
+      existing.set('advice', input.advice);
+      await existing.save();
+    } else {
+      await Prescription.create({
+        clinicId: new Types.ObjectId(auth.clinicId),
+        visitId: visit._id,
+        patientId: visit.patientId,
+        doctorId: visit.doctorId,
+        date: visit.date,
+        items: input.items,
+        advice: input.advice,
+        versions: [],
+      });
+    }
   } catch (err) {
-    // Two saves at the same moment: the unique index stopped one. Ask to retry.
     if ((err as { code?: number }).code === 11000) throw new AppError(409, 'Please try saving again');
     throw err;
   }

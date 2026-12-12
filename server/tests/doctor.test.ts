@@ -314,3 +314,26 @@ describe('call-next and live updates', () => {
     expect(events[events.length - 1].patientsAhead).toBe(1);
   });
 });
+
+
+describe('structured consultation records', () => {
+  it('stores doctor-entered clinical details and prevents non-doctors or other doctors from changing them', async () => {
+    const c = await clinicWithStaff();
+    const { visitId } = await tokenFor(c);
+    const body = {
+      symptoms: ['Fever', 'Headache'], clinicalHistory: 'Symptoms started yesterday',
+      diagnosis: ['Doctor-entered diagnosis'], examinationNotes: 'Examination findings',
+      treatmentPlan: 'Doctor-entered plan', followUpDate: '2026-12-20',
+      followUpInstructions: 'Return if symptoms worsen',
+      vitals: { bloodPressure: '120/80', temperature: '37 C', pulse: '78', oxygenSaturation: '98%', height: '170 cm', weight: '68 kg' },
+    };
+    await setStatus(c.doctor.token, visitId, 'called');
+    await setStatus(c.doctor.token, visitId, 'in_consultation');
+    const saved = await request(app).patch(`/api/visits/${visitId}/consultation`).set(bearer(c.doctor.token)).send(body);
+    expect(saved.status).toBe(200);
+    expect(saved.body.visit.consultation).toMatchObject({ symptoms: body.symptoms, diagnosis: body.diagnosis, vitals: body.vitals });
+    expect((await request(app).patch(`/api/visits/${visitId}/consultation`).set(bearer(c.reception.token)).send(body)).status).toBe(403);
+    const secondDoctor = await createStaff(c.admin.token, 'doctor');
+    expect((await request(app).patch(`/api/visits/${visitId}/consultation`).set(bearer(secondDoctor.token)).send(body)).status).toBe(403);
+  });
+});

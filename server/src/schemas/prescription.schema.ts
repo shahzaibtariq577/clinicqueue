@@ -8,6 +8,9 @@ const itemSchema = z.object({
   frequency: text('Frequency', 50),
   days: z.number().int().min(1).max(365).nullable().default(null),
   instructions: text('Instructions', 200),
+  dosageForm: text('Dosage form', 40),
+  route: text('Route', 40),
+  quantity: text('Quantity', 40),
 });
 
 export const savePrescriptionSchema = z.object({

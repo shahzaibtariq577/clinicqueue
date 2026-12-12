@@ -26,6 +26,12 @@ export async function changeStatus(req: Request, res: Response) {
   res.json({ visit });
 }
 
+export async function updateConsultation(req: Request, res: Response) {
+  const visit = await visitService.updateConsultation(req.auth!, req.params.id, req.body);
+  await recordAudit(req.auth!, { action: 'visit.consultation_update', entityType: 'visit', entityId: visit.id, entityLabel: `Token #${visit.tokenNumber}` });
+  res.json({ visit });
+}
+
 export async function updateNotes(req: Request, res: Response) {
   const visit = await visitService.updateNotes(req.auth!, req.params.id, req.body.notes);
   // Consultation notes are medical text: the log only records that they were edited.

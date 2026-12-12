@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { Role, User } from '../models/User';
+import { Prescription } from '../models/Prescription';
 import { Visit } from '../models/Visit';
 import { AppError } from '../utils/AppError';
 import { isObjectId } from '../utils/objectId';
@@ -56,6 +57,8 @@ export async function getPatientHistory(
     .limit(pageSize);
 
   const doctorIds = [...new Set(visits.map((v) => String(v.doctorId)))];
+  const prescriptions = await Prescription.find({ clinicId, visitId: { $in: visits.map((v) => v._id) } }).select('visitId items advice versions');
+  const rxByVisit = new Map(prescriptions.map((rx) => [String(rx.visitId), rx]));
   const doctors = await User.find({ clinicId, _id: { $in: doctorIds } });
   const nameById = new Map(doctors.map((d) => [d.id as string, d.name as string]));
 
@@ -68,6 +71,14 @@ export async function getPatientHistory(
       completedAt: v.completedAt ?? null,
       doctor: { id: String(v.doctorId), name: nameById.get(String(v.doctorId)) ?? 'Unknown' },
       notes: v.notes,
+      consultation: v.consultation ?? null,
+      prescription: rxByVisit.has(String(v._id)) ? {
+        items: rxByVisit.get(String(v._id))!.items.map((item) => ({
+          name: item.name, dose: item.dose, dosageForm: item.dosageForm ?? '', route: item.route ?? '',
+          frequency: item.frequency, days: item.days ?? null, quantity: item.quantity ?? '', instructions: item.instructions,
+        })),
+        advice: rxByVisit.get(String(v._id))!.advice,
+      } : null,
     })),
     page,
     pageSize,

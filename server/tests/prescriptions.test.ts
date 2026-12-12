@@ -52,3 +52,33 @@ describe('Prescriptions', () => {
     expect((await request(app).get(`/api/prescriptions/visit/${s.visitId}`)).status).toBe(401);
   });
 });
+
+
+describe('prescription versions and extended medicine details', () => {
+  it('retains each previous saved version and stores dosage form, route and quantity', async () => {
+    const s = await setup();
+    await setStatus(s.doctor.token, s.visitId, 'called');
+    await setStatus(s.doctor.token, s.visitId, 'in_consultation');
+    const first = { items: [{ name: 'Medicine A', dose: '10 mg', dosageForm: 'Tablet', route: 'Oral', frequency: 'Doctor specified', days: 5, quantity: '10 tablets', instructions: 'Doctor instructions' }], advice: 'First plan' };
+    await save(s.doctor.token, s.visitId, first);
+    await save(s.doctor.token, s.visitId, { ...rx, advice: 'Second plan' });
+    const result = await read(s.doctor.token, s.visitId);
+    expect(result.body.prescription.versions).toHaveLength(1);
+    expect(result.body.prescription.versions[0].advice).toBe('First plan');
+    expect(result.body.prescription.versions[0].items[0]).toMatchObject({ dosageForm: 'Tablet', route: 'Oral', quantity: '10 tablets' });
+  });
+});
+
+
+describe('clinic medicine catalogue', () => {
+  it('allows doctors to add and reuse catalogue entries but blocks reception staff', async () => {
+    const s = await setup();
+    const created = await request(app).post('/api/prescriptions/catalogue').set(bearer(s.doctor.token))
+      .send({ name: 'Catalogue Medicine', dosageForm: 'Tablet', route: 'Oral' });
+    expect(created.status).toBe(201);
+    expect(created.body.medicine).toMatchObject({ name: 'Catalogue Medicine', dosageForm: 'Tablet', route: 'Oral' });
+    const listed = await request(app).get('/api/prescriptions/catalogue').set(bearer(s.doctor.token));
+    expect(listed.body.medicines).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'Catalogue Medicine' })]));
+    expect((await request(app).get('/api/prescriptions/catalogue').set(bearer(s.reception.token))).status).toBe(403);
+  });
+});

@@ -5,7 +5,10 @@ export interface IPrescriptionItem {
   dose: string; // e.g. "500mg"
   frequency: string; // e.g. "1+0+1" or "Twice a day"
   days: number | null;
-  instructions: string; // e.g. "After meals"
+  instructions: string;
+  dosageForm?: string;
+  route?: string;
+  quantity?: string;
 }
 
 export interface IPrescription {
@@ -16,6 +19,7 @@ export interface IPrescription {
   date: string; // "YYYY-MM-DD" (the visit day)
   items: IPrescriptionItem[];
   advice: string;
+  versions?: { items: IPrescriptionItem[]; advice: string; savedAt: Date; savedBy: Types.ObjectId }[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,6 +31,9 @@ const itemSchema = new Schema<IPrescriptionItem>(
     frequency: { type: String, default: '', trim: true },
     days: { type: Number, default: null, min: 1 },
     instructions: { type: String, default: '', trim: true },
+    dosageForm: { type: String, default: '', trim: true, maxlength: 40 },
+    route: { type: String, default: '', trim: true, maxlength: 40 },
+    quantity: { type: String, default: '', trim: true, maxlength: 40 },
   },
   { _id: false }
 );
@@ -40,6 +47,15 @@ const prescriptionSchema = new Schema<IPrescription>(
     date: { type: String, required: true },
     items: { type: [itemSchema], default: [] },
     advice: { type: String, default: '' },
+    versions: {
+      type: [{
+        items: { type: [itemSchema], default: [] },
+        advice: { type: String, default: '' },
+        savedAt: { type: Date, required: true },
+        savedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+      }],
+      default: [],
+    },
   },
   { timestamps: true }
 );

@@ -1,0 +1,20 @@
+.consultation-panel { margin: 18px 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); }
+.consultation-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+.consultation-heading h3 { margin:0 0 4px; }
+.consultation-panel h4 { margin:16px 0 8px; }
+.clinical-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:10px 0 16px; }
+.clinical-grid-two { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.clinical-grid label, .rx-fields label { display:flex; flex-direction:column; gap:5px; min-width:0; font-size:13px; font-weight:600; }
+.clinical-grid input, .clinical-grid textarea, .rx-fields input { width:100%; min-width:0; box-sizing:border-box; }
+.clinical-grid textarea { min-height:76px; resize:vertical; }
+@media(max-width:760px) { .clinical-grid,.clinical-grid-two { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:480px) { .clinical-grid,.clinical-grid-two { grid-template-columns:1fr; } .consultation-panel { padding:12px; } }
+
+.consultation-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.consultation-print { margin-top:16px; }
+@media print {
+  body * { visibility:hidden; }
+  .consultation-print, .consultation-print * { visibility:visible; }
+  .consultation-print { position:absolute; left:0; top:0; width:100%; max-width:none; border:0; box-shadow:none; }
+  .consultation-print .receipt-buttons { display:none !important; }
+}

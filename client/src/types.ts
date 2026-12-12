@@ -66,6 +66,7 @@ export interface ProfileVisit {
   hasPrescription?: boolean;
   /** Admin only (medical text). */
   notes?: string;
+  consultation?: ConsultationRecord | null;
 }
 
 export interface ProfilePrescription {
@@ -131,6 +132,18 @@ export interface Appointment {
 
 export type VisitStatus = 'waiting' | 'called' | 'in_consultation' | 'done' | 'no_show' | 'cancelled';
 
+export interface ConsultationRecord {
+  symptoms: string[];
+  clinicalHistory: string;
+  diagnosis: string[];
+  examinationNotes: string;
+  treatmentPlan: string;
+  followUpDate: string | null;
+  followUpInstructions: string;
+  vitals: { bloodPressure: string; temperature: string; pulse: string; oxygenSaturation: string; height: string; weight: string };
+  updatedAt?: string;
+}
+
 export interface Visit {
   id: string;
   date: string;
@@ -147,6 +160,7 @@ export interface Visit {
   doctor: { id: string; name: string } | null;
   /** Only sent to doctors (never to the receptionist). */
   notes?: string;
+  consultation?: ConsultationRecord | null;
 }
 
 // One finished visit from GET /patients/:id/history (doctor and admin only).
@@ -158,6 +172,8 @@ export interface HistoryEntry {
   completedAt: string | null;
   doctor: { id: string; name: string };
   notes: string;
+  consultation?: ConsultationRecord | null;
+  prescription?: { items: { name: string; dose: string; dosageForm: string; route: string; frequency: string; days: number | null; quantity: string; instructions: string }[]; advice: string } | null;
 }
 
 export interface HistoryResponse {

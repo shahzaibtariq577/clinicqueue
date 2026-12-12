@@ -23,6 +23,26 @@ export interface IQueueHistoryEntry {
   to?: string;
 }
 
+export interface IConsultationVitals {
+  bloodPressure: string;
+  temperature: string;
+  pulse: string;
+  oxygenSaturation: string;
+  height: string;
+  weight: string;
+}
+export interface IConsultation {
+  symptoms: string[];
+  clinicalHistory: string;
+  diagnosis: string[];
+  examinationNotes: string;
+  treatmentPlan: string;
+  followUpDate: string | null;
+  followUpInstructions: string;
+  vitals: IConsultationVitals;
+  updatedAt?: Date;
+}
+
 export interface IVisit {
   clinicId: Types.ObjectId;
   patientId: Types.ObjectId;
@@ -37,6 +57,7 @@ export interface IVisit {
   status: VisitStatus;
   trackingId: string;
   notes: string;
+  consultation?: IConsultation;
   calledAt?: Date;
   startedAt?: Date;
   completedAt?: Date;
@@ -70,6 +91,24 @@ const visitSchema = new Schema<IVisit>(
     status: { type: String, enum: VISIT_STATUSES, default: 'waiting', required: true },
     trackingId: { type: String, required: true, unique: true },
     notes: { type: String, default: '' },
+    consultation: {
+      symptoms: { type: [String], default: [] },
+      clinicalHistory: { type: String, default: '' },
+      diagnosis: { type: [String], default: [] },
+      examinationNotes: { type: String, default: '' },
+      treatmentPlan: { type: String, default: '' },
+      followUpDate: { type: String, default: null },
+      followUpInstructions: { type: String, default: '' },
+      vitals: {
+        bloodPressure: { type: String, default: '' },
+        temperature: { type: String, default: '' },
+        pulse: { type: String, default: '' },
+        oxygenSaturation: { type: String, default: '' },
+        height: { type: String, default: '' },
+        weight: { type: String, default: '' },
+      },
+      updatedAt: Date,
+    },
     calledAt: Date,
     startedAt: Date,
     completedAt: Date,

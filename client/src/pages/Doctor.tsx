@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import PrescriptionPanel from '../components/PrescriptionPanel';
+import ConsultationPanel from '../components/ConsultationPanel';
 import { formatClock, formatDay, formatElapsed, formatSpan, formatWait, waitMinutes } from '../format';
 import { useNow, useTodayVisits } from '../hooks/useTodayVisits';
 import { HistoryResponse, Visit, VisitStatus } from '../types';
 import '../doctor.css';
+import '../consultation.css';
 import { ConfirmDialog, EmptyState, ErrorBanner, LoadingSkeleton, PageHeader, PatientSummaryCard, StatCard, StatusBadge, useToast } from '../ui';
 
 type NextStatus = Exclude<VisitStatus, 'waiting'>;
@@ -58,6 +60,7 @@ export default function Doctor() {
   const dirty = notes !== savedNotes;
   // True while the prescription form has changes that are not saved yet (reported by PrescriptionPanel).
   const rxDirty = useRef(false);
+  const clinicalDirty = useRef(false);
 
   // When the doctor moves to another patient, load that visit's notes into the box.
   // (Not on every reload: a reload must never wipe what the doctor is typing.)
@@ -141,6 +144,7 @@ export default function Doctor() {
   const select = async (id: string) => {
     if (id === currentId) return;
     if (rxDirty.current && !window.confirm('The prescription is not saved. Leave without saving?')) return;
+    if (clinicalDirty.current && !window.confirm('The clinical record has unsaved changes. Leave without saving?')) return;
     if (dirty && canWriteNotes) {
       setBusy(true);
       const ok = await saveNotes();
@@ -296,7 +300,10 @@ export default function Doctor() {
                 )}
               </div>
 
-              <label htmlFor="d-notes">Consultation notes <span className="opt">(not visible to the front desk)</span></label>
+              {canWriteNotes && <ConsultationPanel key={`clinical-${current.id}`} visitId={current.id} initial={current.consultation}
+                onDirtyChange={(d) => { clinicalDirty.current = d; }} />}
+
+              <label htmlFor="d-notes">Additional consultation notes <span className="opt">(not visible to the front desk)</span></label>
               <textarea
                 id="d-notes"
                 className="notes-box"

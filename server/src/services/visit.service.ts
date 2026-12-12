@@ -7,6 +7,7 @@ import { Patient } from '../models/Patient';
 import { patientAge } from '../utils/patientAge';
 import { Role, User } from '../models/User';
 import { IVisit, Visit, VisitPriority, VisitStatus } from '../models/Visit';
+import { SaveConsultationInput } from '../schemas/consultation.schema';
 import { CreateVisitInput, ListVisitsQuery } from '../schemas/visit.schema';
 import { AppError } from '../utils/AppError';
 import { todayString } from '../utils/date';
@@ -110,7 +111,7 @@ export async function toVisitDtos(
         : null,
       doctor: doctor ? { id: doctor.id as string, name: doctor.name as string } : null,
       // Medical notes: only the doctor and the admin may see them.
-      ...(role === 'doctor' || role === 'admin' ? { notes: v.notes } : {}),
+      ...(role === 'doctor' || role === 'admin' ? { notes: v.notes, consultation: v.consultation ?? null } : {}),
     };
   });
 }
@@ -285,6 +286,18 @@ export async function callNext(auth: Auth) {
  * Medical notes: only the visit's own doctor may write them.
  * No socket event: notes do not change anybody's position, and patients never see notes.
  */
+export async function updateConsultation(auth: Auth, visitId: string, input: SaveConsultationInput) {
+  if (auth.role !== 'doctor') throw new AppError(403, 'Forbidden');
+  if (!isObjectId(visitId)) throw new AppError(404, 'Token not found');
+  const visit = await Visit.findOne({ _id: visitId, clinicId: auth.clinicId });
+  if (!visit) throw new AppError(404, 'Token not found');
+  if (String(visit.doctorId) !== auth.userId) throw new AppError(403, 'Forbidden');
+  if (!['in_consultation', 'done'].includes(visit.status)) throw new AppError(409, 'Start the consultation before saving clinical details');
+  visit.consultation = { ...input, updatedAt: new Date() };
+  await visit.save();
+  return (await toVisitDtos(auth.clinicId, [visit], auth.role))[0];
+}
+
 export async function updateNotes(auth: Auth, visitId: string, notes: string) {
   const { clinicId, userId, role } = auth;
   if (role !== 'doctor') throw new AppError(403, 'Forbidden');
