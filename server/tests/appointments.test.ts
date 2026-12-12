@@ -12,7 +12,11 @@ const checkIn = (token: string, id: string) => request(app).post(`/api/appointme
 const patientAppointments = (token: string, patientId: string) =>
   request(app).get(`/api/patients/${patientId}/appointments`).set(bearer(token));
 
-const tomorrow = () => addDays(todayString(), 1);
+// The next open day (default hours: Sunday is closed).
+const tomorrow = () => {
+  const d = addDays(todayString(), 1);
+  return new Date(`${d}T00:00:00Z`).getUTCDay() === 0 ? addDays(d, 1) : d;
+};
 
 async function setup() {
   const staff = await clinicWithStaff();

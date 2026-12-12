@@ -3,6 +3,11 @@ import { Link } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { formatDay, formatPhone, isValidPkMobile, normalizePhone } from '../format';
 import { Appointment, AppointmentStatus, Doctor, Patient, Visit } from '../types';
+import AppointmentCalendar from '../components/AppointmentCalendar';
+import DoctorSchedule from '../components/DoctorSchedule';
+import WaitingList from '../components/WaitingList';
+import { useAuth } from '../AuthContext';
+import SlotSelect from '../components/SlotSelect';
 import '../phase5.css';
 import { Column, ConfirmDialog, DataTable, FormField, Modal, PageHeader, useToast } from '../ui';
 
@@ -46,6 +51,8 @@ const formatTime = (t: string) => {
 
 export default function Appointments() {
   const toast = useToast();
+  const { user } = useAuth();
+  const [scheduleVersion, setScheduleVersion] = useState(0);
   const today = todayDay();
 
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -60,6 +67,12 @@ export default function Appointments() {
   const [note, setNote] = useState('');
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // Rescheduling
+  const [moving, setMoving] = useState<Appointment | null>(null);
+  const [move, setMove] = useState({ date: '', time: '', reason: '' });
+  const [moveError, setMoveError] = useState('');
+  const [moveBusy, setMoveBusy] = useState(false);
 
   // "Add new patient" pop-up
   const [showNew, setShowNew] = useState(false);
@@ -270,6 +283,32 @@ export default function Appointments() {
     }
   };
 
+  const openMove = (a: Appointment) => {
+    setMove({ date: '', time: '', reason: '' });
+    setMoveError('');
+    setMoving(a);
+  };
+
+  const onMove = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!moving || moveBusy) return;
+    if (!move.date || move.reason.trim().length < 3) return setMoveError('Choose a new date and write a short reason.');
+    setMoveBusy(true);
+    try {
+      await api(`/appointments/${moving.id}/reschedule`, {
+        method: 'PATCH',
+        body: { date: move.date, reason: move.reason.trim(), ...(move.time ? { time: move.time } : {}) },
+      });
+      toast.success('Appointment rescheduled.');
+      setMoving(null);
+      await load();
+    } catch (err) {
+      setMoveError(err instanceof Error ? err.message : 'Could not reschedule');
+    } finally {
+      setMoveBusy(false);
+    }
+  };
+
   const columns: Column<Appointment>[] = [
     { key: 'date', header: 'Date', render: (a) => <>{formatDay(a.date)}{a.date === today && <div className="muted">Today</div>}</> },
     { key: 'time', header: 'Time', render: (a) => formatTime(a.time) },
@@ -307,6 +346,7 @@ export default function Appointments() {
                 {checkingInId === a.id ? 'Checking in...' : 'Check In'}
               </button>
             )}
+            <button type="button" className="small secondary" onClick={() => openMove(a)}>Reschedule</button>
             <button type="button" className="small danger" onClick={() => setPending(a)}>Cancel</button>
           </div>
         ) : a.status === 'converted' ? (
@@ -371,9 +411,10 @@ export default function Appointments() {
             <FormField label="Date" htmlFor="a-date" required>
               <input type="date" min={addDays(today, 1)} max={addDays(today, 90)} value={date} onChange={(e) => setDate(e.target.value)} />
             </FormField>
-            <FormField label="Time" htmlFor="a-time" optional>
-              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-            </FormField>
+            <div className="field">
+              <label htmlFor="a-time">Time (optional)</label>
+              <SlotSelect id="a-time" doctorId={doctorId} date={date} value={time} onChange={setTime} refresh={`${scheduleVersion}:${items.map((a) => a.id + a.status + a.date + a.time).join()}`} />
+            </div>
             <FormField label="Note" htmlFor="a-note" optional>
               <input maxLength={200} placeholder="For example: follow-up" value={note} onChange={(e) => setNote(e.target.value)} />
             </FormField>
@@ -434,6 +475,10 @@ export default function Appointments() {
         </div>
       </section>
 
+      <WaitingList patientId={selected?.id} doctorId={doctorId} date={date} refresh={items} />
+      <AppointmentCalendar today={today} doctors={doctors} refresh={items} />
+      {user?.role === 'admin' && <DoctorSchedule doctors={doctors} onSaved={() => setScheduleVersion((n) => n + 1)} />}
+
       <Modal open={showNew} title="Add new patient" onClose={closeNew} busy={newBusy}>
         <form onSubmit={onSaveNew} noValidate>
           <p className="muted form-note"><span className="req">*</span> required</p>
@@ -468,6 +513,25 @@ export default function Appointments() {
           <div className="row-actions mt">
             <button type="submit" disabled={newBusy}>{newBusy ? 'Saving...' : 'Save and select'}</button>
             <button type="button" className="secondary" disabled={newBusy} onClick={closeNew}>Cancel</button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={!!moving} title="Reschedule appointment" onClose={() => !moveBusy && setMoving(null)} busy={moveBusy}>
+        <form onSubmit={onMove} noValidate>
+          <FormField label="New date" htmlFor="m-date" required>
+            <input type="date" min={addDays(today, 1)} max={addDays(today, 90)} value={move.date} onChange={(e) => setMove((m) => ({ ...m, date: e.target.value }))} />
+          </FormField>
+          <div className="field">
+            <label htmlFor="m-time">New time (optional)</label>
+            <SlotSelect id="m-time" doctorId={moving?.doctor?.id ?? ''} date={move.date} excludeId={moving?.id} value={move.time} onChange={(t) => setMove((m) => ({ ...m, time: t }))} />
+          </div>
+          <FormField label="Reason" htmlFor="m-reason" required>
+            <input maxLength={200} value={move.reason} onChange={(e) => setMove((m) => ({ ...m, reason: e.target.value }))} />
+          </FormField>
+          {moveError && <div className="error" role="alert">{moveError}</div>}
+          <div className="row-actions mt">
+            <button type="submit" disabled={moveBusy}>{moveBusy ? 'Saving...' : 'Save new time'}</button>
           </div>
         </form>
       </Modal>

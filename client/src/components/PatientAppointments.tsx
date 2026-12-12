@@ -47,6 +47,9 @@ export default function PatientAppointments({ patientId, today }: { patientId: s
               {a.tokenNumber !== null && <> · Token #{a.tokenNumber}</>}
               {a.note && <> · {a.note}</>}
             </div>
+            {a.reschedules?.map((r) => (
+              <div className="muted" key={r.at}>Moved from {formatDay(r.fromDate)} {formatTime(r.fromTime)}: {r.reason}</div>
+            ))}
           </div>
           {a.status === 'booked' && a.date < today ? (
             <span className="status no_show">Missed</span>

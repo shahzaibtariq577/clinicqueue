@@ -12,6 +12,9 @@ const userSchema = new Schema(
     role: { type: String, enum: ROLES, required: true },
     isActive: { type: Boolean, default: true },
     speciality: { type: String, trim: true },
+    // doctors only; empty means the clinic hours and consultation minutes
+    workDays: { type: [{ _id: false, day: String, isOpen: Boolean, open: String, close: String }], default: undefined },
+    slotMinutes: { type: Number, min: 5, max: 120 },
     fee: { type: Number, min: 1 }, // doctors only; empty means the clinic default
   },
   { timestamps: true }

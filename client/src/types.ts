@@ -124,6 +124,7 @@ export interface Appointment {
   visitId: string | null;
   /** The queue token number, once the patient is checked in. */
   tokenNumber: number | null;
+  reschedules?: { fromDate: string; fromTime: string; toDate: string; toTime: string; reason: string; at: string }[];
   patient: { id: string; name: string; phone: string } | null;
   doctor: { id: string; name: string } | null;
 }

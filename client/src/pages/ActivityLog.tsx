@@ -48,13 +48,17 @@ const ACTION_LABEL: Record<string, string> = {
   'visit.notes_update': 'Edited consultation notes',
   'appointment.book': 'Booked appointment',
   'appointment.cancel': 'Cancelled appointment',
+  'appointment.reschedule': 'Rescheduled appointment',
+  'appointment.waitlist_add': 'Added to waiting list',
+  'appointment.waitlist_remove': 'Removed from waiting list',
+  'appointment.schedule': 'Changed doctor schedule',
   'appointment.check_in': 'Checked in appointment',
 };
 
 const ACTION_GROUPS: { label: string; actions: string[] }[] = [
   { label: 'Patients', actions: ['patient.create', 'patient.update', 'patient.export', 'patient.view', 'patient.prescriptions_view'] },
   { label: 'Tokens & queue', actions: ['visit.create', 'visit.status_change', 'visit.notes_update'] },
-  { label: 'Appointments', actions: ['appointment.book', 'appointment.cancel', 'appointment.check_in'] },
+  { label: 'Appointments', actions: ['appointment.book', 'appointment.cancel', 'appointment.reschedule', 'appointment.check_in', 'appointment.waitlist_add', 'appointment.waitlist_remove', 'appointment.schedule'] },
   { label: 'Billing', actions: ['payment.collect', 'doctor.fee_update'] },
   { label: 'Prescriptions', actions: ['prescription.save'] },
   { label: 'Staff & settings', actions: ['user.create', 'user.update', 'user.deactivate', 'clinic.settings_update'] },

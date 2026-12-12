@@ -1,9 +1,13 @@
 import { FilterQuery, HydratedDocument } from 'mongoose';
 import { Appointment, IAppointment } from '../models/Appointment';
+import { Clinic } from '../models/Clinic';
+import { toPublicClinic } from '../utils/clinicSettings';
+import { hoursFor, makeSlots, overlaps } from '../utils/slots';
+import { WaitingEntry } from '../models/WaitingEntry';
 import { Patient } from '../models/Patient';
 import { Visit } from '../models/Visit';
 import { Role, User } from '../models/User';
-import { CreateAppointmentInput, ListAppointmentsQuery, MAX_LIST_DAYS } from '../schemas/appointment.schema';
+import { CreateAppointmentInput, ListAppointmentsQuery, MAX_LIST_DAYS, RescheduleInput } from '../schemas/appointment.schema';
 import { AppError } from '../utils/AppError';
 import { addDays, todayString } from '../utils/date';
 import { isObjectId } from '../utils/objectId';
@@ -43,10 +47,87 @@ async function toDtos(clinicId: string, items: HydratedDocument<IAppointment>[])
       visitId: a.visitId ? String(a.visitId) : null,
       tokenNumber: a.visitId ? (tokenByVisit.get(String(a.visitId)) ?? null) : null,
       createdAt: a.createdAt,
+      reschedules: (a.reschedules ?? []).map(({ fromDate, fromTime, toDate, toTime, reason, at }) => ({ fromDate, fromTime, toDate, toTime, reason, at })),
       patient: patient ? { id: patient.id as string, name: patient.name, phone: patient.phone } : null,
       doctor: doctor ? { id: doctor.id as string, name: doctor.name as string } : null,
     };
   });
+}
+
+/** Slot information for one doctor and day. */
+async function dayPlan(clinicId: string, doctorId: string, date: string, excludeId?: string) {
+  const clinic = await Clinic.findById(clinicId);
+  if (!clinic) throw new AppError(404, 'Clinic not found');
+  const doctor = await User.findOne({ _id: doctorId, clinicId, role: 'doctor' });
+  const settings = toPublicClinic(clinic).settings;
+  const minutes = doctor?.slotMinutes ?? settings.defaultConsultMinutes;
+  let day = hoursFor(settings.workingHours, date);
+  // Doctor hours can only narrow the clinic hours, never extend them.
+  const own = doctor?.workDays?.find((d) => d.day === day?.day);
+  if (day && own) {
+    const open = own.open! > day.open ? own.open! : day.open;
+    const close = own.close! < day.close ? own.close! : day.close;
+    day = { day: day.day, isOpen: day.isOpen && !!own.isOpen && open < close, open, close };
+  }
+  if (!day?.isOpen) return { open: false, minutes, all: [] as string[], free: [] as string[] };
+
+  const booked = await Appointment.find({ clinicId, doctorId, date, status: 'booked', time: { $gt: '' } });
+  const others = booked.filter((a) => a.id !== excludeId);
+  const all = makeSlots(day, minutes);
+  const free = all.filter((t) => !others.some((a) => overlaps(t, minutes, a.time, a.duration ?? minutes)));
+  return { open: true, minutes, all, free };
+}
+
+/** Refuses closed days, times outside the slots and taken times. Returns the slot length. */
+async function checkSlot(clinicId: string, doctorId: string, date: string, time: string, excludeId?: string) {
+  const plan = await dayPlan(clinicId, doctorId, date, excludeId);
+  if (!plan.open) throw new AppError(400, 'The doctor is not available on that day');
+  if (time && !plan.all.includes(time)) throw new AppError(400, 'Pick one of the time slots inside clinic hours');
+  if (time && !plan.free.includes(time)) throw new AppError(409, 'The doctor is already booked at that time');
+  if (!time && !plan.free.length) throw new AppError(409, 'This day is fully booked. Add the patient to the waiting list.');
+  return plan.minutes;
+}
+
+export async function slots(auth: Auth, doctorId: string, date: string, excludeId?: string) {
+  const doctor = await User.exists({ _id: doctorId, clinicId: auth.clinicId, role: 'doctor', isActive: true });
+  if (!doctor) throw new AppError(404, 'Doctor not found');
+  const plan = await dayPlan(auth.clinicId, doctorId, date, excludeId);
+  return { open: plan.open, minutes: plan.minutes, slots: plan.free };
+}
+
+const duplicateMessage = (e: unknown) =>
+  (e as { keyPattern?: { time?: number } }).keyPattern?.time
+    ? 'The doctor is already booked at that time'
+    : 'This patient already has an appointment with this doctor on that day';
+
+export async function reschedule(auth: Auth, id: string, input: RescheduleInput) {
+  const { clinicId, userId } = auth;
+  if (!isObjectId(id)) throw new AppError(404, 'Appointment not found');
+  const appt = await Appointment.findOne({ _id: id, clinicId });
+  if (!appt) throw new AppError(404, 'Appointment not found');
+  if (appt.status !== 'booked') throw new AppError(409, 'This appointment is not open any more. Please refresh.');
+
+  const doctorId = String(appt.doctorId);
+  if (!(await User.exists({ _id: doctorId, clinicId, role: 'doctor', isActive: true }))) throw new AppError(404, 'Doctor not found');
+  const time = input.time ?? '';
+  if (input.date === appt.date && time === appt.time) throw new AppError(400, 'Choose a different date or time');
+  const duration = await checkSlot(clinicId, doctorId, input.date, time, id);
+
+  try {
+    const updated = await Appointment.findOneAndUpdate(
+      { _id: id, clinicId, status: 'booked', date: appt.date, time: appt.time },
+      {
+        $set: { date: input.date, time, duration },
+        $push: { reschedules: { fromDate: appt.date, fromTime: appt.time, toDate: input.date, toTime: time, reason: input.reason, by: userId, at: new Date() } },
+      },
+      { new: true }
+    );
+    if (!updated) throw new AppError(409, 'This appointment was just changed by someone else. Please refresh.');
+    return (await toDtos(clinicId, [updated]))[0];
+  } catch (e) {
+    if (isDuplicate(e)) throw new AppError(409, duplicateMessage(e));
+    throw e;
+  }
 }
 
 export async function book(auth: Auth, input: CreateAppointmentInput) {
@@ -58,6 +139,8 @@ export async function book(auth: Auth, input: CreateAppointmentInput) {
   const doctor = await User.findOne({ _id: input.doctorId, clinicId, role: 'doctor', isActive: true });
   if (!doctor) throw new AppError(404, 'Doctor not found');
 
+  const duration = await checkSlot(clinicId, input.doctorId, input.date, input.time ?? '');
+
   let appointment: HydratedDocument<IAppointment>;
   try {
     appointment = await Appointment.create({
@@ -67,13 +150,18 @@ export async function book(auth: Auth, input: CreateAppointmentInput) {
       date: input.date,
       time: input.time ?? '',
       note: input.note,
+      duration,
       status: 'booked',
       createdBy: userId,
     });
   } catch (e) {
-    if (isDuplicate(e)) throw new AppError(409, 'This patient already has an appointment with this doctor on that day');
+    if (isDuplicate(e)) throw new AppError(409, duplicateMessage(e));
     throw e;
   }
+  await WaitingEntry.updateOne(
+    { clinicId, patientId: patient._id, doctorId: doctor._id, date: input.date, status: 'waiting' },
+    { $set: { status: 'booked' } }
+  );
   return (await toDtos(clinicId, [appointment]))[0];
 }
 
@@ -88,7 +176,7 @@ export async function list(auth: Auth, query: ListAppointmentsQuery) {
   if (query.doctorId) filter.doctorId = query.doctorId;
   if (query.status) filter.status = query.status;
 
-  const items = await Appointment.find(filter).sort({ date: 1, time: 1, createdAt: 1 }).limit(500);
+  const items = await Appointment.find(filter).sort({ date: 1, time: 1, createdAt: 1 }).limit(2000);
   return toDtos(clinicId, items);
 }
 
@@ -156,4 +244,64 @@ export async function checkIn(auth: Auth, id: string) {
     await Appointment.updateOne({ _id: appt._id, clinicId, status: 'converted' }, { $set: { status: 'booked' } });
     throw e;
   }
+}
+
+export async function addWaiting(auth: Auth, input: { patientId: string; doctorId: string; date: string }) {
+  const { clinicId, userId } = auth;
+  if (!(await Patient.exists({ _id: input.patientId, clinicId }))) throw new AppError(404, 'Patient not found');
+  if (!(await User.exists({ _id: input.doctorId, clinicId, role: 'doctor', isActive: true }))) throw new AppError(404, 'Doctor not found');
+  const plan = await dayPlan(clinicId, input.doctorId, input.date);
+  if (!plan.open) throw new AppError(400, 'The doctor is not available on that day');
+  if (plan.free.length) throw new AppError(400, 'This day still has free slots. Book one instead.');
+  if (await Appointment.exists({ clinicId, ...input, status: 'booked' })) throw new AppError(409, 'This patient is already booked that day');
+  try {
+    const entry = await WaitingEntry.create({ clinicId, ...input, createdBy: userId });
+    return { id: entry.id as string };
+  } catch (e) {
+    if (isDuplicate(e)) throw new AppError(409, 'This patient is already on the waiting list');
+    throw e;
+  }
+}
+
+/** Open entries, oldest first. hasSlot is true when a place has become free. */
+export async function listWaiting(auth: Auth) {
+  const { clinicId } = auth;
+  const entries = await WaitingEntry.find({ clinicId, status: 'waiting', date: { $gt: todayString() } }).sort({ date: 1, createdAt: 1 }).limit(100);
+  return Promise.all(
+    entries.map(async (e) => {
+      const [p, d, plan] = await Promise.all([
+        Patient.findOne({ _id: e.patientId, clinicId }),
+        User.findOne({ _id: e.doctorId, clinicId }),
+        dayPlan(clinicId, String(e.doctorId), e.date),
+      ]);
+      return { id: e.id as string, date: e.date, patient: p?.name ?? 'Unknown', phone: p?.phone ?? '', doctor: d?.name ?? 'Unknown', hasSlot: plan.free.length > 0 };
+    })
+  );
+}
+
+export async function removeWaiting(auth: Auth, id: string) {
+  if (!isObjectId(id)) throw new AppError(404, 'Entry not found');
+  const done = await WaitingEntry.findOneAndUpdate({ _id: id, clinicId: auth.clinicId, status: 'waiting' }, { $set: { status: 'removed' } });
+  if (!done) throw new AppError(404, 'Entry not found');
+}
+
+async function findDoctor(clinicId: string, id: string) {
+  const doctor = isObjectId(id) ? await User.findOne({ _id: id, clinicId, role: 'doctor' }) : null;
+  if (!doctor) throw new AppError(404, 'Doctor not found');
+  return doctor;
+}
+
+export async function getSchedule(auth: Auth, doctorId: string) {
+  const d = await findDoctor(auth.clinicId, doctorId);
+  return {
+    slotMinutes: d.slotMinutes ?? null,
+    days: d.workDays?.length ? d.workDays.map(({ day, isOpen, open, close }) => ({ day, isOpen, open, close })) : null,
+  };
+}
+
+export async function saveSchedule(auth: Auth, doctorId: string, input: { slotMinutes: number | null; days: object[] | null }) {
+  const d = await findDoctor(auth.clinicId, doctorId);
+  d.set({ slotMinutes: input.slotMinutes ?? undefined, workDays: input.days ?? undefined });
+  await d.save();
+  return getSchedule(auth, doctorId);
 }

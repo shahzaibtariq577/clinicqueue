@@ -20,6 +20,10 @@ export const AUDIT_ACTIONS = [
   'visit.notes_update',
   'appointment.book',
   'appointment.cancel',
+  'appointment.reschedule',
+  'appointment.waitlist_add',
+  'appointment.waitlist_remove',
+  'appointment.schedule',
   'appointment.check_in',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
