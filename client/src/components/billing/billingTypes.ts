@@ -36,13 +36,14 @@ export const RANGE_CHOICES: { value: RangePreset; label: string }[] = [
 export interface Summary {
   range: { preset: RangePreset; from: string | null; to: string | null; label: string; fileLabel: string };
   cards: { todayCollection: number; monthCollection: number; paymentsToday: number; averageFee: number };
-  selected: { collection: number; payments: number; averageFee: number };
+  selected: { collection: number; payments: number; averageFee: number; grossCollections:number; totalRefunds:number; netCollections:number; totalExpenses:number; netAfterExpenses:number };
   daily: { date: string; collection: number }[];
   byDoctor: { doctorId: string; doctorName: string; patients: number; collection: number }[];
   byMethod: { method: PayMethod; label: string; payments: number; collection: number }[];
 }
 
 export interface PaymentRow {
+  paymentId: string;
   receiptNumber: number;
   receipt: string;
   visitId: string;

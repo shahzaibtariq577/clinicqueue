@@ -9,6 +9,7 @@ import { DayRange, dateFilter } from '../utils/billingRange';
 import { toCsv } from '../utils/csv';
 import { clinicDateTime, readablePhone, receiptLabel } from '../utils/money';
 import { addDays, todayString } from '../utils/date';
+import { financialTotals } from './financial.service';
 
 // Everything here only READS bills. Reports, exports and receipts can never change a payment.
 // Every query is filtered by the clinicId that comes from the login token (never from the browser).
@@ -25,6 +26,7 @@ export const METHOD_LABEL: Record<PayMethod, string> = {
 
 /** One payment with the names filled in. */
 export interface PaymentRecord {
+  paymentId: string;
   receiptNumber: number;
   receipt: string; // "R-00012"
   visitId: string;
@@ -58,6 +60,11 @@ export interface Summary {
   collection: number;
   payments: number;
   averageFee: number;
+  grossCollections?:number;
+  totalRefunds?:number;
+  netCollections?:number;
+  totalExpenses?:number;
+  netAfterExpenses?:number;
   byDoctor: DoctorTotal[];
   byMethod: MethodTotal[];
 }
@@ -147,6 +154,7 @@ export async function loadPayments(clinicId: string, range: Pick<DayRange, 'from
     const p = v ? patientById.get(String(v.patientId)) : undefined;
     const d = v ? doctorById.get(String(v.doctorId)) : undefined;
     return {
+      paymentId: String(b._id),
       receiptNumber: b.receiptNumber,
       receipt: receiptLabel(b.receiptNumber),
       visitId: String(b.visitId),
@@ -183,6 +191,7 @@ export async function getSummary(clinicId: string, range: DayRange) {
     totalsFor(clinicId, `${today.slice(0, 7)}-01`, today),
   ]);
   const selected = summarizePayments(records);
+  const financial = await financialTotals(clinicId,range.from,range.to);
   return {
     range: { preset: range.preset, from: range.from, to: range.to, label: range.label, fileLabel: range.fileLabel },
     cards: {
@@ -191,7 +200,7 @@ export async function getSummary(clinicId: string, range: DayRange) {
       paymentsToday: todayTotals.payments,
       averageFee: selected.averageFee, // follows the selected date range
     },
-    selected: { collection: selected.collection, payments: selected.payments, averageFee: selected.averageFee },
+    selected: { collection: selected.collection, payments: selected.payments, averageFee: selected.averageFee, ...financial },
     daily: dailyTotals(records, range.from, range.to),
     byDoctor: selected.byDoctor,
     byMethod: selected.byMethod,
@@ -204,6 +213,7 @@ export async function getPayments(clinicId: string, range: DayRange, page: numbe
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
   const rows = records.slice((safePage - 1) * pageSize, safePage * pageSize).map((r) => ({
+    paymentId: r.paymentId,
     receiptNumber: r.receiptNumber,
     receipt: r.receipt,
     visitId: r.visitId,

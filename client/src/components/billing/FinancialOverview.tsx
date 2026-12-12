@@ -32,7 +32,7 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
   const [payments, setPayments] = useState<PaymentsPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | 'ledger' | null>(null);
 
   // The query that goes to every request, so cards, tables and exports always match the filter.
   const rangeError =
@@ -69,13 +69,15 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
     setPage(1);
   };
 
-  async function exportFile(kind: 'csv' | 'pdf') {
+  async function exportFile(kind: 'csv' | 'pdf' | 'ledger') {
     if (!summary) return;
     setExporting(kind);
     try {
       const clinicName = (clinic?.name ?? '').replace(/[^A-Za-z0-9]/g, '') || 'Clinic';
       if (kind === 'csv') {
         await downloadFile(`/billing/export.csv?${query}`, `${clinicName}_Billing_${summary.range.fileLabel}.csv`);
+      } else if (kind === 'ledger') {
+        await downloadFile(`/billing/financial-export.csv?${query}`, `${clinicName}_Financial_Ledger_${summary.range.fileLabel}.csv`);
       } else {
         await downloadFile(`/billing/report.pdf?${query}`, `${clinicName}_Billing_Report_${summary.range.fileLabel}.pdf`);
       }
@@ -100,7 +102,7 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
     { key: 'collection', header: 'Collection', className: 'num', render: (m) => rupees(m.collection) },
   ];
   const paymentColumns: Column<PaymentRow>[] = [
-    { key: 'receipt', header: 'Receipt', render: (r) => <b>{r.receipt}</b> },
+    { key: 'receipt', header: 'Receipt', render: (r) => <><b>{r.receipt}</b><small style={{display:'block',maxWidth:180,overflowWrap:'anywhere'}} title={r.paymentId}>Payment ID: {r.paymentId}</small></> },
     { key: 'patient', header: 'Patient', render: (r) => r.patientName },
     { key: 'doctor', header: 'Doctor', render: (r) => r.doctorName },
     { key: 'token', header: 'Token', className: 'num', render: (r) => `#${r.token}` },
@@ -136,6 +138,9 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
             <button type="button" className="small secondary" onClick={() => exportFile('csv')} disabled={!known || exporting !== null || !!rangeError}>
               {exporting === 'csv' ? 'Preparing...' : 'Export CSV'}
             </button>
+            <button type="button" className="small secondary" onClick={() => exportFile('ledger')} disabled={!known || exporting !== null || !!rangeError}>
+              {exporting === 'ledger' ? 'Preparing...' : 'Export financial ledger'}
+            </button>
             <button type="button" className="small secondary" onClick={() => exportFile('pdf')} disabled={!known || exporting !== null || !!rangeError}>
               {exporting === 'pdf' ? 'Preparing...' : 'Download PDF report'}
             </button>
@@ -169,8 +174,7 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
 
         {summary && !error && (
           <p className="bill-period">
-            <b>{summary.range.label}</b>: {rupees(summary.selected.collection)} collected from {summary.selected.payments}{' '}
-            payment{summary.selected.payments === 1 ? '' : 's'}.
+            <b>{summary.range.label}</b>: Gross: {rupees(summary.selected.grossCollections)} · Refunds: {rupees(summary.selected.totalRefunds)} · Net collections: {rupees(summary.selected.netCollections)} · Expenses: {rupees(summary.selected.totalExpenses)} · Net after expenses: {rupees(summary.selected.netAfterExpenses)}.
           </p>
         )}
 

@@ -59,16 +59,18 @@ export function buildReportPdf(input: ReportInput): Buffer {
 
   // ----- headline numbers -----
   const boxes: [string, string][] = [
-    ['Total collection', rs(summary.collection)],
-    ['Number of payments', String(summary.payments)],
-    ['Average consultation fee', rs(summary.averageFee)],
+    ['Gross collections', rs(summary.grossCollections ?? summary.collection)],
+    ['Refunds', rs(summary.totalRefunds ?? 0)],
+    ['Net collections', rs(summary.netCollections ?? summary.collection)],
+    ['Expenses', rs(summary.totalExpenses ?? 0)],
+    ['Net after expenses', rs(summary.netAfterExpenses ?? summary.collection)],
   ];
-  const boxW = (RIGHT - M - 2 * 12) / 3;
+  const boxW = (RIGHT - M - 4 * 8) / 5;
   boxes.forEach(([label, value], i) => {
-    const x = M + i * (boxW + 12);
+    const x = M + i * (boxW + 8);
     doc.rect(page, x, y, boxW, 46, HEAD_BG);
     doc.text(page, x + 10, y + 16, label, { size: 9, color: GREY });
-    doc.text(page, x + 10, y + 36, value, { size: 16, bold: true, color: INK });
+    doc.text(page, x + 8, y + 36, value, { size: 12, bold: true, color: INK });
   });
   y += 46 + 22;
 
@@ -167,7 +169,7 @@ export function buildReportPdf(input: ReportInput): Buffer {
   y += 6;
   doc.line(page, M, y, RIGHT, y, 1.2, INK);
   y += 18;
-  doc.text(page, RIGHT, y, `Final total (${summary.payments} payment${summary.payments === 1 ? '' : 's'}): ${rs(summary.collection)}`, {
+  doc.text(page, RIGHT, y, `Net collections after refunds: ${rs(summary.netCollections ?? summary.collection)} (gross ${rs(summary.grossCollections ?? summary.collection)})`, {
     size: 12,
     bold: true,
     color: INK,

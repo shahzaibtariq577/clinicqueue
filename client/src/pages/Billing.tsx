@@ -3,6 +3,7 @@ import { useAuth } from '../AuthContext';
 import CollectFees from '../components/billing/CollectFees';
 import FinancialOverview from '../components/billing/FinancialOverview';
 import ReceiptView from '../components/billing/ReceiptView';
+import FinancialControls from '../components/billing/FinancialControls';
 import { PageHeader } from '../ui';
 import '../billing.css';
 
@@ -25,7 +26,7 @@ export default function Billing() {
         subtitle={isAdmin ? 'Collect fees, and follow the clinic income by day, doctor and payment method.' : 'Collect the consultation fee before the patient sees the doctor.'}
       />
 
-      {isAdmin && <FinancialOverview onReceipt={setReceipt} refreshKey={refreshKey} />}
+      {isAdmin && <><FinancialOverview onReceipt={setReceipt} refreshKey={refreshKey} /><FinancialControls refreshKey={refreshKey} onChanged={() => setRefreshKey((k) => k + 1)} /></>}
 
       <div className={isAdmin ? 'mt' : undefined}>
         <CollectFees onReceipt={setReceipt} onCollected={() => setRefreshKey((k) => k + 1)} />

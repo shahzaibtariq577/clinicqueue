@@ -7,6 +7,7 @@ import { Visit } from '../models/Visit';
 import { AppError } from '../utils/AppError';
 import { todayString } from '../utils/date';
 import { notifyVisitChanged } from '../sockets/emit';
+import { assertCashOpen } from './financial.service';
 
 type Named = { name: string } | null;
 type Doc = { name: string; fee?: number | null } | null;
@@ -66,6 +67,8 @@ export async function collect(
   const fee = doctor?.fee ?? (await Clinic.findById(clinicId))?.settings?.doctorFee ?? 0;
   if (fee <= 0) throw new AppError(400, 'Set the doctor fee in Clinic Settings first');
   if (input.discount > fee) throw new AppError(400, 'Discount cannot be more than the fee');
+
+  await assertCashOpen(clinicId,date,input.method);
 
   // Receipt numbers reuse the Counter collection (one counter per clinic).
   const counter = await Counter.findOneAndUpdate(
