@@ -9,6 +9,7 @@ import Dashboard from './pages/Dashboard';
 import Doctor from './pages/Doctor';
 import DoctorHistory from './pages/DoctorHistory';
 import Login from './pages/Login';
+import PatientProfile from './pages/PatientProfile';
 import Patients from './pages/Patients';
 import Queue from './pages/Queue';
 import Register from './pages/Register';
@@ -49,6 +50,7 @@ export default function App() {
       <Route element={<Protected><AppShell /></Protected>}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/patients" element={<RoleOnly roles={['admin', 'receptionist']}><Patients /></RoleOnly>} />
+        <Route path="/patients/:id" element={<RoleOnly roles={['admin', 'receptionist']}><PatientProfile /></RoleOnly>} />
         <Route path="/queue" element={<RoleOnly roles={['admin', 'receptionist']}><Queue /></RoleOnly>} />
         <Route path="/doctor" element={<RoleOnly roles={['doctor']}><Doctor /></RoleOnly>} />
         <Route path="/doctor/history" element={<RoleOnly roles={['doctor']}><DoctorHistory /></RoleOnly>} />

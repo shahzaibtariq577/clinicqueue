@@ -7,6 +7,7 @@ import { Visit } from '../models/Visit';
 import { SavePrescriptionInput } from '../schemas/prescription.schema';
 import { AppError } from '../utils/AppError';
 import { isObjectId } from '../utils/objectId';
+import { patientAge } from '../utils/patientAge';
 
 interface Auth {
   userId: string;
@@ -38,7 +39,7 @@ async function toDto(clinicId: string, visit: NonNullable<Awaited<ReturnType<typ
     clinic: { name: clinic?.name ?? '', phone: clinic?.phone ?? '', address: clinic?.address ?? '' },
     patient: {
       name: patient?.name ?? 'Unknown',
-      age: patient?.age ?? null,
+      age: patient ? patientAge(patient) : null,
       gender: patient?.gender ?? null,
     },
     doctor: { name: doctor?.name ?? 'Unknown', speciality: doctor?.speciality ?? null },

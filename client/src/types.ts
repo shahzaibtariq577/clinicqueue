@@ -2,13 +2,108 @@
 
 export type Gender = 'male' | 'female' | 'other';
 
+export interface EmergencyContact {
+  name: string;
+  phone: string;
+  relation: string | null;
+}
+
 export interface Patient {
   id: string;
   name: string;
   phone: string;
+  /** Worked out by the server from the date of birth when there is one. */
   age: number | null;
+  /** "YYYY-MM-DD" or null (older patients have none). */
+  dateOfBirth?: string | null;
   gender: Gender | null;
   createdAt: string;
+  /** Only sent to admin and receptionist (never to the doctor). */
+  address?: string | null;
+  emergencyContact?: EmergencyContact | null;
+}
+
+/** The list answer of GET /patients. */
+export interface PatientListResponse {
+  patients: Patient[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+// ---- Patient profile (GET /patients/:id/profile, /visits, /prescriptions, /payments) ----
+export interface ProfileSummary {
+  totalVisits: number;
+  completedVisits: number;
+  missedVisits: number;
+  firstVisitDate: string | null;
+  lastVisitDate: string | null;
+  nextAppointment: { date: string; time: string } | null;
+  paymentsCount: number;
+  totalPaid: number;
+  /** null for the receptionist (medical data is admin only). */
+  prescriptionsCount: number | null;
+}
+
+export interface PatientProfile {
+  patient: Patient;
+  summary: ProfileSummary;
+  possibleDuplicates: { id: string; name: string; createdAt: string }[];
+}
+
+export interface ProfileVisit {
+  id: string;
+  date: string;
+  tokenNumber: number;
+  status: VisitStatus;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  doctor: { id: string; name: string };
+  bill: { receiptNumber: number; receipt: string; amount: number } | null;
+  /** Admin only. */
+  hasPrescription?: boolean;
+  /** Admin only (medical text). */
+  notes?: string;
+}
+
+export interface ProfilePrescription {
+  id: string;
+  visitId: string;
+  date: string;
+  tokenNumber: number | null;
+  doctor: { id: string; name: string };
+  items: { name: string; dose: string; frequency: string; days: number | null; instructions: string }[];
+  advice: string;
+  updatedAt: string;
+}
+
+export interface ProfilePayment {
+  receiptNumber: number;
+  receipt: string;
+  visitId: string;
+  visitDate: string;
+  paidAt: string;
+  tokenNumber: number | null;
+  doctorName: string;
+  fee: number;
+  discount: number;
+  amount: number;
+  method: string;
+  methodLabel: string;
+}
+
+export interface PageInfo {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface DuplicateGroup {
+  phone: string;
+  patients: { id: string; name: string; age: number | null; gender: Gender | null; createdAt: string }[];
 }
 
 export interface Doctor {

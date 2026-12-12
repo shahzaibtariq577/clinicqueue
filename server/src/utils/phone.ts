@@ -17,3 +17,21 @@ export const isValidPhone = (digits: string): boolean => /^\d{10,15}$/.test(digi
  * for example 923211234567. WhatsApp links are built from this, so it must be exact.
  */
 export const isValidPakistanMobile = (digits: string): boolean => /^923\d{9}$/.test(digits);
+
+/** The last 10 digits of a phone number written in any style. Two numbers with the same key are the same phone. */
+export function phoneKey(input: string): string {
+  const digits = normalizePhone(input);
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+/**
+ * A regular expression that finds a saved phone number in ANY style
+ * ("0321-1234567", "+92 321 1234567", "923211234567") that has the same last 10 digits.
+ * It lets us spot older records that were saved before numbers were normalised.
+ * Returns null when there are not enough digits to compare safely.
+ */
+export function phoneKeyRegex(input: string): RegExp | null {
+  const key = phoneKey(input);
+  if (key.length < 10) return null;
+  return new RegExp(`${key.split('').join('[^0-9]*')}$`);
+}

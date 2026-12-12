@@ -91,3 +91,39 @@ export function formatDateTime(iso: string): string {
 
 /** 18000 -> "Rs 18,000" */
 export const rupees = (n: number): string => `Rs ${Math.round(n).toLocaleString('en-US')}`;
+
+/** Today as "YYYY-MM-DD" in clinic time (Pakistan), the same rule as the server. */
+export const todayInClinic = (): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: CLINIC_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+/** Whole years between a birth date and a day (both "YYYY-MM-DD"). Same rule as the server. */
+export function ageFromDob(dob: string, today: string = todayInClinic()): number {
+  const [by, bm, bd] = dob.split('-').map(Number);
+  const [ty, tm, td] = today.split('-').map(Number);
+  let years = ty - by;
+  if (tm < bm || (tm === bm && td < bd)) years -= 1;
+  return Math.max(0, years);
+}
+
+/**
+ * How to write a patient's age: "34 years". Babies under 2 years show months ("8 months") when the date of birth is known.
+ * Returns "-" when there is no age at all.
+ */
+export function ageText(p: { age: number | null; dateOfBirth?: string | null }): string {
+  if (p.dateOfBirth) {
+    const years = ageFromDob(p.dateOfBirth);
+    if (years < 2) {
+      const [by, bm, bd] = p.dateOfBirth.split('-').map(Number);
+      const [ty, tm, td] = todayInClinic().split('-').map(Number);
+      let months = (ty - by) * 12 + (tm - bm);
+      if (td < bd) months -= 1;
+      months = Math.max(0, months);
+      return months === 1 ? '1 month' : `${months} months`;
+    }
+    return `${years} years`;
+  }
+  return p.age === null ? '-' : `${p.age} years`;
+}
+
+/** "1990-05-17" -> "17 May 1990". */
+export const formatBirthDate = (dob: string): string => formatDay(dob).replace(/^[A-Za-z]{3}, /, '');

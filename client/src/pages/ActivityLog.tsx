@@ -34,6 +34,8 @@ const ACTION_LABEL: Record<string, string> = {
   'patient.create': 'Registered patient',
   'patient.update': 'Edited patient',
   'patient.export': 'Exported patient list',
+  'patient.view': 'Opened patient profile',
+  'patient.prescriptions_view': 'Viewed patient prescriptions',
   'user.create': 'Added staff account',
   'user.update': 'Edited staff account',
   'user.deactivate': 'Deactivated staff account',
@@ -50,7 +52,7 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 const ACTION_GROUPS: { label: string; actions: string[] }[] = [
-  { label: 'Patients', actions: ['patient.create', 'patient.update', 'patient.export'] },
+  { label: 'Patients', actions: ['patient.create', 'patient.update', 'patient.export', 'patient.view', 'patient.prescriptions_view'] },
   { label: 'Tokens & queue', actions: ['visit.create', 'visit.status_change', 'visit.notes_update'] },
   { label: 'Appointments', actions: ['appointment.book', 'appointment.cancel', 'appointment.check_in'] },
   { label: 'Billing', actions: ['payment.collect', 'doctor.fee_update'] },
@@ -62,6 +64,8 @@ const ACTION_GROUPS: { label: string; actions: string[] }[] = [
 const FIELD_LABEL: Record<string, string> = {
   name: 'Name',
   age: 'Age',
+  dateOfBirth: 'Date of birth',
+  emergencyContact: 'Emergency contact',
   gender: 'Gender',
   phone: 'Phone',
   address: 'Address',

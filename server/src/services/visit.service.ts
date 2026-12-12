@@ -3,6 +3,7 @@ import { FilterQuery, HydratedDocument, Types } from 'mongoose';
 import { Bill } from '../models/Bill';
 import { Counter } from '../models/Counter';
 import { Patient } from '../models/Patient';
+import { patientAge } from '../utils/patientAge';
 import { Role, User } from '../models/User';
 import { IVisit, Visit, VisitStatus } from '../models/Visit';
 import { CreateVisitInput, ListVisitsQuery } from '../schemas/visit.schema';
@@ -75,7 +76,7 @@ export async function toVisitDtos(
             id: patient.id as string,
             name: patient.name,
             phone: patient.phone,
-            age: patient.age ?? null,
+            age: patientAge(patient),
             gender: patient.gender ?? null,
           }
         : null,

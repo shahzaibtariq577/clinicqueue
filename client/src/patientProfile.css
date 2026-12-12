@@ -1,0 +1,50 @@
+/* Patient profile page, the richer patient form and the duplicate checker (Phase 1A). */
+
+/* A calm yellow notice: used for "possible duplicate" messages. */
+.pp-notice { margin: 12px 0; padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid #f1d9a6; background: var(--warning-soft); color: var(--warning-text); font-size: 14px; }
+.pp-notice a { color: inherit; font-weight: 700; text-decoration: underline; }
+
+.pf-subhead { margin: 16px 0 6px; font-size: 14px; color: var(--navy); }
+.pf-subhead .opt { color: var(--muted); font-weight: 400; }
+.field textarea { width: 100%; resize: vertical; }
+
+.pt-name { font-weight: 700; color: var(--navy); text-decoration: none; }
+.pt-name:hover { text-decoration: underline; }
+.pt-filters { padding: 12px 0 0; border-top: 1px solid var(--border); }
+
+/* Details card: three columns that stack on small screens. */
+.pp-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 32px; }
+.pp-details dl { margin: 0; }
+.pp-detail { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed var(--border); font-size: 14px; }
+.pp-detail dt { color: var(--muted); flex: 0 0 auto; }
+.pp-detail dd { margin: 0; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.pp-pre { white-space: pre-wrap; }
+
+/* Tabs */
+.pp-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.pp-tab { background: transparent; color: var(--muted); border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 10px 14px; font-weight: 600; }
+.pp-tab:hover { background: var(--neutral-soft); color: var(--text); }
+.pp-tab.on { color: var(--navy); border-bottom-color: var(--blue); background: transparent; }
+.pp-panel { padding-top: 14px; }
+
+/* Visit and prescription lists */
+.pp-list { list-style: none; margin: 0; padding: 0; }
+.pp-list > li { padding: 12px 0; border-top: 1px solid var(--border); }
+.pp-list > li:first-child { border-top: 0; padding-top: 0; }
+.pp-visit-head { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; }
+.pp-visit-meta { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin-top: 8px; }
+.pp-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--blue-soft); color: var(--navy); }
+.pp-notes { margin-top: 8px; }
+.pp-notes summary { cursor: pointer; font-weight: 600; color: var(--navy); }
+.pp-notes p { white-space: pre-wrap; margin: 6px 0 0; }
+.pp-rx-table { margin-top: 8px; }
+.pp-advice { margin: 8px 0 0; white-space: pre-wrap; }
+.pp-totals { margin: 0 0 10px; }
+
+/* Duplicate checker */
+.dup-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.dup-group { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
+.dup-phone { font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+.dup-group ul { list-style: none; margin: 0; padding: 0; }
+.dup-group li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px dashed var(--border); }
+.dup-group li:first-child { border-top: 0; }
