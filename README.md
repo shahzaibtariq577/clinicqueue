@@ -71,3 +71,14 @@ npm test
 ## License
 
 [MIT](LICENSE) © 2026 Shahzaib Tariq
+
+## Activity Log (audit trail)
+
+Admins get an **Activity Log** page (`/activity`, API `GET /api/audit-logs`) that records who did what and when:
+patient registration and edits, token and queue changes, appointments, payments, prescriptions (the fact that one was saved), doctor fees, staff accounts, clinic settings and logins.
+
+- **Append-only:** entries can be created but never edited or deleted (same write-protection idea as payments).
+- **Privacy by design:** only whitelisted fields are compared, so passwords, phone numbers, consultation notes and prescription contents never enter the log.
+- **Before / after values** are kept for edits (for example age 30 → 31, fee 500 → 800).
+- **Clinic-isolated and admin-only;** filter by action, staff member and date, 25 per page.
+- A logging failure never blocks the real action (a payment still succeeds).

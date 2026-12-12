@@ -22,6 +22,7 @@ const NAV: Record<Role, NavItem[]> = {
     { label: 'Billing', icon: 'chart', to: '/billing' },
     { label: 'Reports', icon: 'chart', to: '/reports' },
     { label: 'Staff & Access', icon: 'shield', to: '/staff' },
+    { label: 'Activity Log', icon: 'history', to: '/activity' },
     { label: 'Clinic Settings', icon: 'sliders', to: '/settings' },
   ],
   receptionist: [

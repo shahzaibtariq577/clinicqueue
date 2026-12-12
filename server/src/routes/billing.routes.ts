@@ -8,7 +8,10 @@ import * as billing from '../services/billing.service';
 import { buildReceiptPdf, buildReportPdf } from '../services/billingPdf';
 import * as reports from '../services/billingReport.service';
 import { rangeQuerySchema, resolveRange } from '../utils/billingRange';
+import { Bill } from '../models/Bill';
 import { Clinic } from '../models/Clinic';
+import { User } from '../models/User';
+import { diffFields, recordAudit } from '../services/audit.service';
 import { AppError } from '../utils/AppError';
 import { notifyVisitChanged } from '../sockets/emit';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -29,6 +32,20 @@ router.get('/today', asyncHandler(async (req, res) => {
 
 router.post('/', validate(collectSchema), asyncHandler(async (req, res) => {
   const visit = await billing.collect(req.auth!.clinicId, req.auth!.userId, req.body);
+  const bill = await Bill.findOne({ clinicId: req.auth!.clinicId, visitId: visit._id }).select('receiptNumber amount discount method').lean();
+  await recordAudit(req.auth!, {
+    action: 'payment.collect',
+    entityType: 'payment',
+    entityId: String(visit._id),
+    entityLabel: bill ? `Receipt #${bill.receiptNumber}` : 'Payment',
+    changes: bill
+      ? [
+          { field: 'amount', from: null, to: bill.amount },
+          { field: 'discount', from: null, to: bill.discount },
+          { field: 'method', from: null, to: bill.method },
+        ]
+      : [],
+  });
   await notifyVisitChanged(visit); // tell the doctor screen and tracking links at once
   res.status(201).json(await billing.today(req.auth!.clinicId));
 }));
@@ -107,7 +124,16 @@ router.get('/doctor-fees', requireRole('admin'), asyncHandler(async (req, res) =
 
 router.patch('/doctor-fees/:id', requireRole('admin'), validate(feeSchema), asyncHandler(async (req, res) => {
   if (!isId(req.params.id)) throw new AppError(400, 'Invalid doctor');
+  // (the id was already checked with isId above)
+  const doctor = await User.findOne({ _id: req.params.id, clinicId: req.auth!.clinicId, role: 'doctor' }).select('name fee').lean();
   await billing.setDoctorFee(req.auth!.clinicId, req.params.id, req.body.fee);
+  await recordAudit(req.auth!, {
+    action: 'doctor.fee_update',
+    entityType: 'user',
+    entityId: req.params.id,
+    entityLabel: doctor?.name,
+    changes: diffFields({ fee: doctor?.fee }, { fee: req.body.fee }, ['fee']),
+  });
   res.json({ ok: true });
 }));
 

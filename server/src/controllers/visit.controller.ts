@@ -1,9 +1,12 @@
 import { Request, Response } from 'express';
 import { listVisitsQuerySchema } from '../schemas/visit.schema';
+import { recordAudit } from '../services/audit.service';
 import * as visitService from '../services/visit.service';
 
 export async function create(req: Request, res: Response) {
-  res.status(201).json({ visit: await visitService.createVisit(req.auth!, req.body) });
+  const visit = await visitService.createVisit(req.auth!, req.body);
+  await recordAudit(req.auth!, { action: 'visit.create', entityType: 'visit', entityId: visit.id, entityLabel: `Token #${visit.tokenNumber}` });
+  res.status(201).json({ visit });
 }
 
 export async function list(req: Request, res: Response) {
@@ -12,9 +15,20 @@ export async function list(req: Request, res: Response) {
 }
 
 export async function changeStatus(req: Request, res: Response) {
-  res.json({ visit: await visitService.changeStatus(req.auth!, req.params.id, req.body.status) });
+  const visit = await visitService.changeStatus(req.auth!, req.params.id, req.body.status);
+  await recordAudit(req.auth!, {
+    action: 'visit.status_change',
+    entityType: 'visit',
+    entityId: visit.id,
+    entityLabel: `Token #${visit.tokenNumber}`,
+    changes: [{ field: 'status', from: null, to: req.body.status }],
+  });
+  res.json({ visit });
 }
 
 export async function updateNotes(req: Request, res: Response) {
-  res.json({ visit: await visitService.updateNotes(req.auth!, req.params.id, req.body.notes) });
+  const visit = await visitService.updateNotes(req.auth!, req.params.id, req.body.notes);
+  // Consultation notes are medical text: the log only records that they were edited.
+  await recordAudit(req.auth!, { action: 'visit.notes_update', entityType: 'visit', entityId: visit.id, entityLabel: `Token #${visit.tokenNumber}` });
+  res.json({ visit });
 }

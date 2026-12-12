@@ -7,7 +7,7 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      auth?: { userId: string; clinicId: string; role: Role };
+      auth?: { userId: string; clinicId: string; role: Role; name?: string };
     }
   }
 }
@@ -34,13 +34,14 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
     _id: payload.userId,
     clinicId: payload.clinicId,
     isActive: true,
-  }).select('role');
+  }).select('role name');
   if (!user) throw new AppError(401, 'Invalid or expired token');
 
   req.auth = {
     userId: payload.userId,
     clinicId: payload.clinicId,
     role: user.role as Role,
+    name: user.name,
   };
   next();
 });
