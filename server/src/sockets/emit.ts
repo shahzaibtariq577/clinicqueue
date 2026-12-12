@@ -1,6 +1,6 @@
 import { IVisit } from '../models/Visit';
 import { snapshotsAfterChange } from '../services/tracking.service';
-import { clinicRoom, getIo, visitRoom } from './io';
+import { clinicRoom, displayRoom, getIo, visitRoom } from './io';
 
 type ChangedVisit = Pick<IVisit, 'clinicId' | 'doctorId' | 'date' | 'trackingId' | 'tokenNumber' | 'status'> & {
   id?: string;
@@ -20,6 +20,7 @@ export async function notifyVisitChanged(visit: ChangedVisit): Promise<void> {
       visitId: visit.id ?? null,
       status: visit.status,
     });
+    io.to(displayRoom(String(visit.clinicId))).emit('display:updated', { updatedAt: new Date().toISOString() });
     const snapshots = await snapshotsAfterChange(visit);
     for (const s of snapshots) io.to(visitRoom(s.trackingId)).emit('visit:updated', s.data);
   } catch (err) {

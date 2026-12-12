@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { VISIT_STATUSES } from '../models/Visit';
+import { VISIT_PRIORITIES, VISIT_STATUSES } from '../models/Visit';
 import { daysInRange, isRealDay } from '../utils/date';
 import { OBJECT_ID_REGEX } from '../utils/objectId';
 
@@ -54,3 +54,7 @@ export const listVisitsQuerySchema = z
 
 export type CreateVisitInput = z.infer<typeof createVisitSchema>;
 export type ListVisitsQuery = z.infer<typeof listVisitsQuerySchema>;
+
+export const reorderVisitSchema = z.object({ direction: z.enum(['up', 'down']), reason: z.string().trim().min(3).max(300) });
+export const transferVisitSchema = z.object({ doctorId: objectId, reason: z.string().trim().min(3).max(300) });
+export const priorityVisitSchema = z.object({ priority: z.enum(VISIT_PRIORITIES), reason: z.string().trim().min(3).max(300) });

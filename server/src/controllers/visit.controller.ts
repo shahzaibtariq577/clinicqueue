@@ -32,3 +32,22 @@ export async function updateNotes(req: Request, res: Response) {
   await recordAudit(req.auth!, { action: 'visit.notes_update', entityType: 'visit', entityId: visit.id, entityLabel: `Token #${visit.tokenNumber}` });
   res.json({ visit });
 }
+
+export async function history(req: Request, res: Response) {
+  res.json(await visitService.getQueueHistory(req.auth!, req.params.id));
+}
+
+export async function reorder(req: Request, res: Response) {
+  const visit = await visitService.reorderWaitingVisit(req.auth!, req.params.id, req.body.direction, req.body.reason);
+  res.json({ visit });
+}
+
+export async function transfer(req: Request, res: Response) {
+  const visit = await visitService.transferWaitingVisit(req.auth!, req.params.id, req.body.doctorId, req.body.reason);
+  res.json({ visit });
+}
+
+export async function priority(req: Request, res: Response) {
+  const visit = await visitService.setVisitPriority(req.auth!, req.params.id, req.body.priority, req.body.reason);
+  res.json({ visit });
+}

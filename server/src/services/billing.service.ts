@@ -6,6 +6,7 @@ import { User } from '../models/User';
 import { Visit } from '../models/Visit';
 import { AppError } from '../utils/AppError';
 import { todayString } from '../utils/date';
+import { notifyVisitChanged } from '../sockets/emit';
 
 type Named = { name: string } | null;
 type Doc = { name: string; fee?: number | null } | null;
@@ -91,6 +92,8 @@ export async function collect(
     if ((err as { code?: number }).code === 11000) throw new AppError(409, 'This visit is already paid');
     throw err;
   }
+  // Payment makes a waiting token eligible for the doctor's queue and public waiting-room display.
+  await notifyVisitChanged(visit);
   return visit;
 }
 

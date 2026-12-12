@@ -16,6 +16,8 @@ const publicLimiter = rateLimit({
 
 const router = Router();
 
+router.get('/display/:clinicId', publicLimiter, asyncHandler(async (req, res) => controller.display(req, res)));
+
 router.get(
   '/track/:trackingId',
   publicLimiter,

@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
-import { formatClock, formatPhone, formatWait, isWhatsAppPhone, STATUS_LABEL, waitMinutes, whatsappLink } from '../format';
+import { useAuth } from '../AuthContext';
+import { formatClock, formatElapsed, formatPhone, formatSpan, formatWait, isWhatsAppPhone, STATUS_LABEL, waitMinutes, whatsappLink } from '../format';
 import { useNow, useTodayVisits } from '../hooks/useTodayVisits';
 import { Doctor, Patient, Visit, VisitStatus } from '../types';
 import '../phase5.css';
@@ -28,9 +29,11 @@ const ACTIONS: Record<VisitStatus, { to: NextStatus; label: string; style: strin
 
 interface Pending { visit: Visit; to: 'no_show' | 'cancelled' }
 interface Created { token: number; patient: string; doctor: string }
+interface QueueHistoryItem { action: string; actorName: string; actorRole: string; at: string; reason: string; from: string | null; to: string | null }
 
 export default function Queue() {
   const toast = useToast();
+  const { clinic } = useAuth();
   const [params, setParams] = useSearchParams();
   const now = useNow();
 
@@ -51,6 +54,9 @@ export default function Queue() {
   // Cancel / No-show confirmation
   const [pending, setPending] = useState<Pending | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [historyFor, setHistoryFor] = useState<Visit | null>(null);
+  const [historyItems, setHistoryItems] = useState<QueueHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   // Load the list of doctors once.
   useEffect(() => {
@@ -160,6 +166,25 @@ export default function Queue() {
 
   const shown = useMemo(() => (statusFilter ? visits.filter((v) => v.status === statusFilter) : visits), [visits, statusFilter]);
 
+  const manageQueue = async (v: Visit, path: 'reorder' | 'priority' | 'transfer', body: Record<string, string>) => {
+    try {
+      await api(`/visits/${v.id}/${path}`, { method: 'PATCH', body });
+      toast.success(path === 'reorder' ? 'Queue position updated.' : path === 'transfer' ? 'Patient transferred.' : 'Priority updated.');
+      await reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Queue update failed');
+    }
+  };
+
+  const askReason = (action: string) => window.prompt(`Reason for ${action} (required):`, '')?.trim() ?? '';
+
+  const showHistory = async (v: Visit) => {
+    setHistoryFor(v); setHistoryLoading(true); setHistoryItems([]);
+    try { const result = await api<{ history: QueueHistoryItem[] }>(`/visits/${v.id}/history`); setHistoryItems(result.history); }
+    catch (err) { toast.error(err instanceof Error ? err.message : 'Could not load queue history'); }
+    finally { setHistoryLoading(false); }
+  };
+
   const columns: Column<Visit>[] = [
     { key: 'token', header: 'Token', render: (v) => <span className="token-number">#{v.tokenNumber}</span> },
     {
@@ -173,14 +198,35 @@ export default function Queue() {
       ),
     },
     { key: 'doctor', header: 'Doctor', render: (v) => v.doctor?.name ?? 'Unknown' },
+    { key: 'priority', header: 'Priority', render: (v) => (v.priority ?? 'normal').toUpperCase() },
     { key: 'created', header: 'Created', render: (v) => formatClock(v.createdAt) },
     { key: 'wait', header: 'Wait time', render: (v) => formatWait(waitMinutes(v, now)) },
+    {
+      key: 'consultation',
+      header: 'Consultation',
+      render: (v) => v.status === 'in_consultation'
+        ? `${formatElapsed(v.startedAt, now)} elapsed`
+        : v.status === 'done' && v.startedAt && v.completedAt
+          ? formatSpan(v.startedAt, v.completedAt)
+          : '-',
+    },
     { key: 'status', header: 'Status', render: (v) => <StatusBadge status={v.status} /> },
     {
       key: 'actions',
       header: 'Actions',
       render: (v) => (
         <div className="row-actions">
+          {v.status === 'waiting' && <>
+            <button type="button" className="small secondary" onClick={() => { const reason = askReason('moving this patient up'); if (reason.length >= 3) void manageQueue(v, 'reorder', { direction: 'up', reason }); else if (reason) toast.error('Please enter at least 3 characters.'); }}>Move up</button>
+            <button type="button" className="small secondary" onClick={() => { const reason = askReason('moving this patient down'); if (reason.length >= 3) void manageQueue(v, 'reorder', { direction: 'down', reason }); else if (reason) toast.error('Please enter at least 3 characters.'); }}>Move down</button>
+            <select aria-label={`Priority for token ${v.tokenNumber}`} value={v.priority ?? 'normal'} onChange={(e) => { const reason = askReason('changing priority'); if (reason.length >= 3) void manageQueue(v, 'priority', { priority: e.target.value, reason }); else if (reason) toast.error('Please enter at least 3 characters.'); }}>
+              <option value="normal">Normal</option><option value="urgent">Urgent</option><option value="emergency">Emergency</option>
+            </select>
+            <select aria-label={`Transfer token ${v.tokenNumber} to doctor`} value="" onChange={(e) => { const target = e.target.value; if (!target) return; const reason = askReason('transferring this patient'); if (reason.length >= 3) void manageQueue(v, 'transfer', { doctorId: target, reason }); else if (reason) toast.error('Please enter at least 3 characters.'); e.currentTarget.value = ''; }}>
+              <option value="">Transfer to doctor…</option>{doctors.filter((d) => d.id !== v.doctor?.id).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+          </>}
+          <button type="button" className="small secondary" onClick={() => void showHistory(v)}>History</button>
           <a className="btn small secondary" href={`/t/${v.trackingId}`} target="_blank" rel="noopener noreferrer">Patient page</a>
           <button type="button" className="small secondary" onClick={() => copyLink(v)}>Copy link</button>
           {v.patient && isWhatsAppPhone(v.patient.phone) && (v.status === 'waiting' || v.status === 'called') && (
@@ -204,6 +250,7 @@ export default function Queue() {
   return (
     <div className="page">
       <PageHeader title="Tokens and queue" subtitle="Create a token for a patient. The doctor calls, starts and finishes each patient on the doctor screen." />
+      {clinic?.id && <p><a className="btn secondary" href={`/display/${clinic.id}`} target="_blank" rel="noopener noreferrer">Open waiting-room TV display</a></p>}
 
       <section className="card" aria-labelledby="create-title">
         <h2 id="create-title">Create a token</h2>
@@ -333,6 +380,13 @@ export default function Queue() {
           />
         </div>
       </section>
+
+      {historyFor && <section className="card mt" aria-labelledby="queue-history-title">
+        <div className="toolbar"><h2 id="queue-history-title">History · Token #{historyFor.tokenNumber}</h2><button type="button" className="small secondary" onClick={() => setHistoryFor(null)}>Close</button></div>
+        {historyLoading ? <p>Loading history…</p> : historyItems.length === 0 ? <p className="muted">No recorded queue changes for this token yet.</p> : <ol className="history-list">
+          {historyItems.map((item, i) => <li key={`${item.at}-${i}`}><strong>{item.action.replace('_', ' ')}</strong> · {item.actorName} ({item.actorRole})<div className="muted">{new Date(item.at).toLocaleString()}</div><div>{item.reason}</div>{(item.from || item.to) && <div className="muted">{item.from ?? '—'} → {item.to ?? '—'}</div>}</li>)}
+        </ol>}
+      </section>}
 
       <ConfirmDialog
         open={!!pending}

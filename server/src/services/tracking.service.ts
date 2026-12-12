@@ -15,13 +15,13 @@ export interface PublicTracking {
   doctorName: string;
   tokenNumber: number;
   status: IVisit['status'];
-  patientsAhead: number; // waiting or called, same doctor, same day, lower token
+  patientsAhead: number; // paid waiting/called visits ahead by priority and manual queue order
   nowServing: number | null; // token that is in consultation right now
   estimatedWait: WaitEstimate | null; // a rough range in minutes; null when the token is not waiting
   paymentPending?: true; // only present while this token still has to pay the fee
 }
 
-type VisitLike = Pick<IVisit, 'clinicId' | 'doctorId' | 'date' | 'trackingId' | 'tokenNumber' | 'status'>;
+type VisitLike = Pick<IVisit, 'clinicId' | 'doctorId' | 'date' | 'trackingId' | 'tokenNumber' | 'status'> & Partial<Pick<IVisit, 'queueOrder' | 'priorityRank' | 'priority'>>;
 
 /** Active = still waiting for the doctor (waiting or called). */
 const WAITING_STATUSES = ['waiting', 'called'] as const;
@@ -83,9 +83,15 @@ async function nowServing(visit: VisitLike): Promise<number | null> {
   return serving?.tokenNumber ?? null;
 }
 
-function aheadOf(visit: VisitLike, waitingTokens: number[]): number {
+function aheadOf(visit: VisitLike, waiting: Array<{ tokenNumber: number; queueOrder?: number; priorityRank?: number }>): number {
   if (!(WAITING_STATUSES as readonly string[]).includes(visit.status)) return 0;
-  return waitingTokens.filter((t) => t < visit.tokenNumber).length;
+  const rank = visit.priorityRank ?? (visit.priority === 'emergency' ? 2 : visit.priority === 'urgent' ? 1 : 0);
+  const order = visit.queueOrder ?? visit.tokenNumber;
+  return waiting.filter((t) => {
+    const otherRank = t.priorityRank ?? 0;
+    const otherOrder = t.queueOrder ?? t.tokenNumber;
+    return otherRank > rank || (otherRank === rank && (otherOrder < order || (otherOrder === order && t.tokenNumber < visit.tokenNumber)));
+  }).length;
 }
 
 /** Used by the public page: GET /api/public/track/:trackingId */
@@ -102,14 +108,14 @@ export async function getPublicTracking(trackingId: string): Promise<PublicTrack
       doctorId: visit.doctorId,
       date: visit.date,
       status: { $in: WAITING_STATUSES },
-    }).select('tokenNumber status'),
+    }).select('tokenNumber status queueOrder priorityRank'),
     paidVisitIds(visit),
   ]);
 
   // Same rule as the doctor's queue: a waiting patient counts only after paying.
   const inQueue = waiting.filter((w) => w.status === 'called' || paid.has(String(w._id)));
   const unpaid = visit.status === 'waiting' && !paid.has(String(visit._id));
-  const ahead = unpaid ? 0 : aheadOf(visit, inQueue.map((w) => w.tokenNumber));
+  const ahead = unpaid ? 0 : aheadOf(visit, inQueue);
   const minutes = await consultMinutes(visit, names.defaultMinutes);
 
   return {
@@ -136,10 +142,10 @@ export async function snapshotsAfterChange(changed: VisitLike): Promise<{ tracki
       doctorId: changed.doctorId,
       date: changed.date,
       status: { $in: WAITING_STATUSES },
-    }).select('tokenNumber trackingId status'),
+    }).select('tokenNumber trackingId status queueOrder priorityRank priority'),
     paidVisitIds(changed),
   ]);
-  const waitingTokens = waiting.filter((w) => w.status === 'called' || paid.has(String(w._id))).map((w) => w.tokenNumber);
+  const waitingTokens = waiting.filter((w) => w.status === 'called' || paid.has(String(w._id))); 
   const unpaidIds = new Set(waiting.filter((w) => w.status === 'waiting' && !paid.has(String(w._id))).map((w) => w.trackingId));
   const minutes = await consultMinutes(changed, names.defaultMinutes);
 
@@ -149,6 +155,9 @@ export async function snapshotsAfterChange(changed: VisitLike): Promise<{ tracki
     date: changed.date,
     trackingId: w.trackingId,
     tokenNumber: w.tokenNumber,
+    queueOrder: w.queueOrder ?? w.tokenNumber,
+    priorityRank: w.priorityRank ?? 0,
+    priority: w.priority ?? 'normal',
     status: w.status,
   }));
   if (!targets.some((t) => t.trackingId === changed.trackingId)) targets.push(changed); // e.g. just finished
@@ -169,4 +178,36 @@ export async function snapshotsAfterChange(changed: VisitLike): Promise<{ tracki
       },
     };
   });
+}
+
+
+/** Public waiting-room display: token numbers and statuses only; no patient identifiers or clinical data. */
+export async function getWaitingRoomDisplay(clinicId: string) {
+  if (!/^[a-f\d]{24}$/i.test(clinicId)) throw new AppError(404, 'Display not found');
+  const [clinic, doctors] = await Promise.all([
+    Clinic.findById(clinicId).select('name'),
+    User.find({ clinicId, role: 'doctor', isActive: true }).select('_id name').sort({ name: 1 }),
+  ]);
+  if (!clinic) throw new AppError(404, 'Display not found');
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const paidIds = await Bill.distinct('visitId', { clinicId, date });
+  const visits = await Visit.find({ clinicId, date, status: { $in: ['waiting', 'called', 'in_consultation'] }, $or: [{ status: { $in: ['called', 'in_consultation'] } }, { _id: { $in: paidIds } }] })
+    .select('doctorId tokenNumber status queueOrder priorityRank');
+  visits.sort((a, b) => (b.priorityRank ?? 0) - (a.priorityRank ?? 0) || (a.queueOrder ?? a.tokenNumber) - (b.queueOrder ?? b.tokenNumber) || a.tokenNumber - b.tokenNumber);
+  return {
+    clinicName: clinic.name,
+    date,
+    doctors: doctors.map((doctor) => {
+      const own = visits.filter((v) => String(v.doctorId) === String(doctor._id));
+      const serving = own.find((v) => v.status === 'in_consultation');
+      return {
+        doctorName: doctor.name,
+        nowServing: serving?.tokenNumber ?? null,
+        waiting: own.filter((v) => v.status === 'waiting' || v.status === 'called').slice(0, 12).map((v) => ({
+          tokenNumber: v.tokenNumber,
+          status: v.status,
+        })),
+      };
+    }),
+  };
 }

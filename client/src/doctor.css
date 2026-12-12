@@ -69,3 +69,5 @@ button.pick-item.selected { border-color: var(--blue); background: var(--blue-so
   .doctor-layout, .history-layout { grid-template-columns: minmax(0, 1fr); }
   .pick-list { max-height: 260px; }
 }
+
+.priority-flag{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:999px;background:#fff1d6;color:#92400e;font-size:10px;font-weight:800;letter-spacing:.04em;vertical-align:middle}

@@ -12,6 +12,7 @@ import Login from './pages/Login';
 import PatientProfile from './pages/PatientProfile';
 import Patients from './pages/Patients';
 import Queue from './pages/Queue';
+import QueueDisplay from './pages/QueueDisplay';
 import Register from './pages/Register';
 import Reports from './pages/Reports';
 import Staff from './pages/Staff';
@@ -44,6 +45,7 @@ export default function App() {
     <Routes>
       {/* Public page for patients: no login. */}
       <Route path="/t/:trackingId" element={<Track />} />
+      <Route path="/display/:clinicId" element={<QueueDisplay />} />
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
       <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
       {/* Everything below is for logged-in staff and sits inside the sidebar + top bar. */}

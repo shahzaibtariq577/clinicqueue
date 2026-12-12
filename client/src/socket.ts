@@ -23,3 +23,8 @@ export function connectStaffSocket(): Socket {
 export function connectPatientSocket(trackingId: string): Socket {
   return io(socketUrl(), { auth: { trackingId } });
 }
+
+/** Public waiting-room display connection. The server permits only the clinic's anonymous display room. */
+export function connectDisplaySocket(clinicId: string): Socket {
+  return io(socketUrl(), { auth: { displayClinicId: clinicId } });
+}

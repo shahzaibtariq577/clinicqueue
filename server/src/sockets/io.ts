@@ -11,3 +11,4 @@ export const getIo = () => io;
 
 export const clinicRoom = (clinicId: string) => `clinic:${clinicId}`;
 export const visitRoom = (trackingId: string) => `visit:${trackingId}`;
+export const displayRoom = (clinicId: string) => `display:${clinicId}`;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import PrescriptionPanel from '../components/PrescriptionPanel';
-import { formatClock, formatDay, formatWait, waitMinutes } from '../format';
+import { formatClock, formatDay, formatElapsed, formatSpan, formatWait, waitMinutes } from '../format';
 import { useNow, useTodayVisits } from '../hooks/useTodayVisits';
 import { HistoryResponse, Visit, VisitStatus } from '../types';
 import '../doctor.css';
@@ -11,7 +11,10 @@ import { ConfirmDialog, EmptyState, ErrorBanner, LoadingSkeleton, PageHeader, Pa
 type NextStatus = Exclude<VisitStatus, 'waiting'>;
 interface Pending { visit: Visit; to: 'no_show' | 'cancelled' }
 
-const byToken = (a: Visit, b: Visit) => a.tokenNumber - b.tokenNumber;
+const byToken = (a: Visit, b: Visit) => {
+  const rank = (v: Visit) => v.priority === 'emergency' ? 2 : v.priority === 'urgent' ? 1 : 0;
+  return rank(b) - rank(a) || (a.queueOrder ?? a.tokenNumber) - (b.queueOrder ?? b.tokenNumber) || a.tokenNumber - b.tokenNumber;
+};
 
 /**
  * Live Queue: the doctor's working screen for today.
@@ -115,7 +118,10 @@ export default function Doctor() {
     }
   };
 
-  const callNext = () => run(() => api('/doctor/call-next', { method: 'POST', body: {} }), 'Next patient called.');
+  const callNext = () => run(async () => {
+    const result = await api<{ visit: Visit }>('/doctor/call-next', { method: 'POST', body: {} });
+    setSelectedId(result.visit.id);
+  }, 'Next patient called.');
 
   const setStatus = (v: Visit, to: NextStatus, success: string) =>
     run(() => api(`/visits/${v.id}/status`, { method: 'PATCH', body: { status: to } }), success);
@@ -208,12 +214,15 @@ export default function Doctor() {
                     <span className="token-number">#{v.tokenNumber}</span>
                     <span className="queue-name">
                       {v.patient?.name ?? 'Unknown'}
+                      {v.priority && v.priority !== 'normal' && <span className="priority-flag">{v.priority.toUpperCase()}</span>}
                       <span className="muted">
                         {v.status === 'waiting'
                           ? `Waiting ${formatWait(waitMinutes(v, now))}`
                           : v.status === 'called'
                             ? `Called ${formatClock(v.calledAt)}`
-                            : `Started ${formatClock(v.startedAt)}`}
+                            : v.status === 'in_consultation'
+                              ? `Started ${formatClock(v.startedAt)} · ${formatElapsed(v.startedAt, now)} elapsed`
+                              : `Started ${formatClock(v.startedAt)}`}
                       </span>
                     </span>
                     <StatusBadge status={v.status} />
@@ -263,6 +272,8 @@ export default function Doctor() {
                 Created {formatClock(current.createdAt)}
                 {current.calledAt && ` · Called ${formatClock(current.calledAt)}`}
                 {current.startedAt && ` · Started ${formatClock(current.startedAt)}`}
+                {current.status === 'in_consultation' && ` · Consultation duration ${formatElapsed(current.startedAt, now)}`}
+                {current.status === 'done' && current.startedAt && current.completedAt && ` · Consultation duration ${formatSpan(current.startedAt, current.completedAt)}`}
                 {current.completedAt && ` · Finished ${formatClock(current.completedAt)}`}
               </p>
 

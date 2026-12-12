@@ -134,6 +134,8 @@ export interface Visit {
   id: string;
   date: string;
   tokenNumber: number;
+  queueOrder?: number;
+  priority?: 'normal' | 'urgent' | 'emergency';
   status: VisitStatus;
   trackingId: string;
   createdAt: string;

@@ -82,6 +82,14 @@ export function formatSpan(from: string | null | undefined, to: string | null | 
   return formatWait(minutes);
 }
 
+/** Elapsed consultation time, updated by the page's shared clock. */
+export function formatElapsed(from: string | null | undefined, now: number): string {
+  if (!from) return '-';
+  const start = new Date(from).getTime();
+  if (!Number.isFinite(start)) return '-';
+  return formatWait(Math.max(0, Math.floor((now - start) / 60000)));
+}
+
 /** "11 Dec 2026, 04:48 PM" in clinic time. */
 export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString('en-GB', {

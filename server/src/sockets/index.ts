@@ -2,15 +2,17 @@ import { Server as HttpServer } from 'http';
 import { Server } from 'socket.io';
 import { env } from '../config/env';
 import { User } from '../models/User';
+import { Clinic } from '../models/Clinic';
 import { Visit } from '../models/Visit';
 import { verifyToken } from '../utils/jwt';
 import { isTrackingId } from '../utils/trackingId';
-import { clinicRoom, setIo, visitRoom } from './io';
+import { clinicRoom, displayRoom, setIo, visitRoom } from './io';
 
 /**
  * Starts Socket.io on the same HTTP server as Express.
  *  - Staff connect with { token }: checked like the API does, join clinic:<clinicId> (from the token).
  *  - Patients connect with { trackingId }: join visit:<trackingId> (only their own).
+ *  - Waiting-room displays connect with { displayClinicId }: join a clinic's anonymous display room.
  * Anything else is refused. Clients can never choose a room themselves.
  */
 export function initSockets(httpServer: HttpServer): Server {
@@ -21,7 +23,7 @@ export function initSockets(httpServer: HttpServer): Server {
 
   io.use(async (socket, next) => {
     try {
-      const auth = (socket.handshake.auth ?? {}) as { token?: unknown; trackingId?: unknown };
+      const auth = (socket.handshake.auth ?? {}) as { token?: unknown; trackingId?: unknown; displayClinicId?: unknown };
 
       if (auth.token !== undefined) {
         if (typeof auth.token !== 'string') return next(new Error('Unauthorized'));
@@ -33,6 +35,13 @@ export function initSockets(httpServer: HttpServer): Server {
         }).select('_id');
         if (!user) return next(new Error('Unauthorized'));
         socket.data.room = clinicRoom(payload.clinicId);
+        return next();
+      }
+
+      if (typeof auth.displayClinicId === 'string' && /^[a-f\d]{24}$/i.test(auth.displayClinicId)) {
+        const exists = await Clinic.exists({ _id: auth.displayClinicId });
+        if (!exists) return next(new Error('Unauthorized'));
+        socket.data.room = displayRoom(auth.displayClinicId);
         return next();
       }
 
