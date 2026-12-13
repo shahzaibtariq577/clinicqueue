@@ -1,7 +1,7 @@
 import { Schema, Types, model } from 'mongoose';
 
 const immutable = (schema: any, message: string) => {
-  schema.pre('save', function (next: (err?: Error) => void) { if (!this.isNew) return next(new Error(message)); next(); });
+  schema.pre('save', function (this: any, next: (err?: Error) => void) { if (!this.isNew) return next(new Error(message)); next(); });
   schema.pre('deleteOne', { document: true, query: false }, function (next: (err?: Error) => void) { next(new Error(message)); });
   for (const op of ['updateOne','updateMany','findOneAndUpdate','replaceOne','findOneAndReplace','deleteOne','deleteMany','findOneAndDelete'] as const) schema.pre(op, function (next: (err?: Error) => void) { next(new Error(message)); });
 };

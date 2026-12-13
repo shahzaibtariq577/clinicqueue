@@ -200,13 +200,13 @@ describe('PDF report', () => {
       'Billing and Collection Report',
       'Date range: All records',
       'Generated:',
-      'Total collection',
-      'Number of payments',
+      'Gross collections',
+      'Net after expenses',
       'Doctor-wise collection',
       'Payment method breakdown',
       'Payment transactions',
       'Dr Ahmed',
-      'Final total (5 payments): Rs 8,500',
+      'Net collections after refunds: Rs 8,500',
     ]) {
       expect(text).toContain(needle);
     }

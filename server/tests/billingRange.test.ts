@@ -39,6 +39,7 @@ describe('date filters (clinic-local days)', () => {
 });
 
 const rec = (o: Partial<PaymentRecord>): PaymentRecord => ({
+  paymentId: 'p1',
   receiptNumber: 1,
   receipt: 'R-00001',
   visitId: 'v',

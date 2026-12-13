@@ -27,7 +27,7 @@ export async function refundPayment(clinicId:string,userId:string,paymentId:stri
     if((err as {code?:number}).code===11000 || (err as {name?:string}).name==='MongoServerError') throw new AppError(409,'Refund balance changed. Reload the payment and try again');
     throw err;
   }
-  let entry: Awaited<ReturnType<typeof Refund.create>>;
+  let entry;
   try { entry=await Refund.create({clinicId:id(clinicId),paymentId:id(paymentId),amount,method,reason,kind,createdBy:id(userId),date:todayString()}); }
   catch(err) { await RefundBalance.updateOne({clinicId:id(clinicId),paymentId:id(paymentId)},{$inc:{refundedTotal:-amount}}); throw err; }
   return {id:String(entry._id),paymentId:String(bill._id),receiptNumber:bill.receiptNumber,amount,remaining:remaining-amount,kind};

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const shortText = (label: string, max: number) => z.string().trim().max(max, `${label} is too long`).default('');
-const textList = (label: string, maxItems = 30) => z.array(z.string().trim().min(1).max(160)).max(maxItems).default([]);
+const textList = (_label: string, maxItems = 30) => z.array(z.string().trim().min(1).max(160)).max(maxItems).default([]);
 
 export const saveConsultationSchema = z.object({
   symptoms: textList('Symptoms'),
