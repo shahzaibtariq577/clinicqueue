@@ -106,6 +106,9 @@ export async function reschedule(auth: Auth, id: string, input: RescheduleInput)
   const appt = await Appointment.findOne({ _id: id, clinicId });
   if (!appt) throw new AppError(404, 'Appointment not found');
   if (appt.status !== 'booked') throw new AppError(409, 'This appointment is not open any more. Please refresh.');
+  const clinicSettings = await Clinic.findById(clinicId).select('settings.appointmentLeadDays');
+  const maxDate = addDays(todayString(), clinicSettings?.settings?.appointmentLeadDays ?? 90);
+  if (input.date > maxDate) throw new AppError(400, `Appointments can only be booked ${clinicSettings?.settings?.appointmentLeadDays ?? 90} days ahead`);
 
   const doctorId = String(appt.doctorId);
   if (!(await User.exists({ _id: doctorId, clinicId, role: 'doctor', isActive: true }))) throw new AppError(404, 'Doctor not found');
@@ -140,6 +143,9 @@ export async function book(auth: Auth, input: CreateAppointmentInput) {
   if (!doctor) throw new AppError(404, 'Doctor not found');
 
   const duration = await checkSlot(clinicId, input.doctorId, input.date, input.time ?? '');
+  const clinicSettings = await Clinic.findById(clinicId).select('settings.appointmentLeadDays');
+  const maxDate = addDays(todayString(), clinicSettings?.settings?.appointmentLeadDays ?? 90);
+  if (input.date > maxDate) throw new AppError(400, `Appointments can only be booked ${clinicSettings?.settings?.appointmentLeadDays ?? 90} days ahead`);
 
   let appointment: HydratedDocument<IAppointment>;
   try {

@@ -30,6 +30,13 @@ export const updateClinicSettingsSchema = z
     defaultConsultMinutes: z.number().int().min(1).max(120),
     doctorFee: z.number().int().min(0).max(1_000_000),
     workingHours,
+    logoUrl: z.string().trim().max(500).url().or(z.literal('')),
+    currency: z.enum(['PKR', 'USD', 'EUR', 'GBP']),
+    timezone: z.string().trim().min(1).max(80),
+    appointmentLeadDays: z.number().int().min(1).max(90),
+    receiptFooter: z.string().trim().max(300),
+    prescriptionFooter: z.string().trim().max(300),
+    notifications: z.object({ appointmentReminders: z.boolean(), paymentAlerts: z.boolean(), queueUpdates: z.boolean() }),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'Provide at least one field to update' });

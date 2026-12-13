@@ -1,4 +1,8 @@
 import { Types } from 'mongoose';
+import { Appointment } from '../models/Appointment';
+import { Bill } from '../models/Bill';
+import { Expense, Refund } from '../models/FinancialEntry';
+import { Patient } from '../models/Patient';
 import { Role, User } from '../models/User';
 import { Visit } from '../models/Visit';
 import { AppError } from '../utils/AppError';
@@ -198,4 +202,83 @@ export async function trendReport(clinicId: string, days: number): Promise<Trend
     totalTokens: points.reduce((a, p) => a + p.tokens, 0),
     totalSeen: points.reduce((a, p) => a + p.seen, 0),
   };
+}
+
+// Management dashboard: clinic-wide indicators for the latest 12 calendar months.
+// All collections are explicitly scoped by clinicId. Monetary figures use immutable ledgers.
+
+function monthKey(date: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit' }).format(date);
+}
+function shiftMonth(key: string, offset: number): string {
+  const [year, month] = key.split('-').map(Number);
+  const d = new Date(Date.UTC(year, month - 1 + offset, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+export async function managementReport(clinicId: string) {
+  const today = todayString();
+  const currentMonth = today.slice(0, 7);
+  const firstMonth = shiftMonth(currentMonth, -11);
+  const fromDate = `${firstMonth}-01`;
+  const fromInstant = new Date(`${fromDate}T00:00:00+05:00`);
+  const [patients, visits, appointments, bills, refunds, expenses, doctorUsers, priorPatientIds] = await Promise.all([
+    Patient.find({ clinicId, createdAt: { $gte: fromInstant } }).select('createdAt').lean(),
+    Visit.find({ clinicId, date: { $gte: fromDate, $lte: today } }).select('patientId doctorId status createdAt').lean(),
+    Appointment.find({ clinicId, date: { $gte: fromDate, $lte: today } }).select('status visitId').lean(),
+    Bill.find({ clinicId, date: { $gte: fromDate, $lte: today } }).select('date amount').lean(),
+    Refund.find({ clinicId, date: { $gte: fromDate, $lte: today } }).select('date amount').lean(),
+    Expense.find({ clinicId, date: { $gte: fromDate, $lte: today } }).select('date amount').lean(),
+    User.find({ clinicId, role: 'doctor' }).select('name').lean(),
+    Visit.distinct('patientId', { clinicId, date: { $lt: fromDate } }),
+  ]);
+  const months = Array.from({ length: 12 }, (_, i) => shiftMonth(firstMonth, i));
+  const monthCounts = new Map(months.map((m) => [m, 0]));
+  for (const p of patients) { const key = monthKey(p.createdAt); if (monthCounts.has(key)) monthCounts.set(key, (monthCounts.get(key) ?? 0) + 1); }
+  const periodPatientIds = new Set(visits.map((v) => String(v.patientId)));
+  const priorPatients = new Set(priorPatientIds.map(String));
+  const newPatients = [...periodPatientIds].filter((id) => !priorPatients.has(id)).length;
+  const returningPatients = [...periodPatientIds].filter((id) => priorPatients.has(id)).length;
+  const doctorNames = new Map(doctorUsers.map((d) => [String(d._id), d.name]));
+  const doctorCounts = new Map<string, number>();
+  for (const v of visits) doctorCounts.set(String(v.doctorId), (doctorCounts.get(String(v.doctorId)) ?? 0) + 1);
+  const doctorVolume = [...doctorCounts].map(([id, count]) => ({ doctorId: id, name: doctorNames.get(id) ?? 'Unknown doctor', patients: count })).sort((a, b) => b.patients - a.patients);
+  const hourCounts = new Map<number, number>();
+  for (const v of visits) { const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', hourCycle: 'h23' }).format(v.createdAt)); hourCounts.set(hour, (hourCounts.get(hour) ?? 0) + 1); }
+  const peakHours = [...hourCounts].map(([hour, count]) => ({ hour: `${String(hour).padStart(2, '0')}:00`, patients: count })).sort((a, b) => b.patients - a.patients).slice(0, 5);
+  const attendanceEligible = appointments.filter((a) => a.status === 'converted' || a.status === 'booked');
+  const noShowVisitIds = new Set(visits.filter((v) => v.status === 'no_show').map((v) => String(v._id)));
+  const attended = attendanceEligible.filter((a) => a.status === 'converted' && a.visitId && !noShowVisitIds.has(String(a.visitId))).length;
+  const appointmentAttendanceRate = attendanceEligible.length ? Math.round((attended / attendanceEligible.length) * 1000) / 10 : null;
+  const finance = new Map(months.map((m) => [m, { collections: 0, refunds: 0, expenses: 0 }]));
+  for (const b of bills) { const r = finance.get(b.date.slice(0, 7)); if (r) r.collections += b.amount; }
+  for (const r of refunds) { const m = finance.get(r.date.slice(0, 7)); if (m) m.refunds += r.amount; }
+  for (const e of expenses) { const m = finance.get(e.date.slice(0, 7)); if (m) m.expenses += e.amount; }
+  return {
+    from: fromDate, to: today,
+    patientGrowth: months.map((month) => ({ month, newPatients: monthCounts.get(month) ?? 0 })),
+    patientType: { newPatients, returningPatients },
+    doctorVolume,
+    peakHours,
+    appointmentAttendanceRate,
+    financialTrend: months.map((month) => { const v = finance.get(month)!; return { month, ...v, net: v.collections - v.refunds - v.expenses }; }),
+  };
+}
+
+export async function managementReportCsv(clinicId: string): Promise<string> {
+  const r = await managementReport(clinicId);
+  const rows: (string | number | null)[][] = [
+    ['Section', 'Period / Name', 'Metric', 'Value'],
+    ...r.patientGrowth.map((p) => ['Patient growth', p.month, 'New patient records', p.newPatients]),
+    ['Patient type', 'Last 12 months', 'New patients with one visit', r.patientType.newPatients],
+    ['Patient type', 'Last 12 months', 'Returning patients', r.patientType.returningPatients],
+    ...r.doctorVolume.map((d) => ['Doctor volume', d.name, 'Visits', d.patients]),
+    ...r.peakHours.map((h) => ['Peak hours', h.hour, 'Visits', h.patients]),
+    ['Appointments', 'Last 12 months', 'Attendance rate (%)', r.appointmentAttendanceRate],
+    ...r.financialTrend.map((m) => ['Financial trend', m.month, 'Collections', m.collections]),
+    ...r.financialTrend.map((m) => ['Financial trend', m.month, 'Refunds', m.refunds]),
+    ...r.financialTrend.map((m) => ['Financial trend', m.month, 'Expenses', m.expenses]),
+    ...r.financialTrend.map((m) => ['Financial trend', m.month, 'Net', m.net]),
+  ];
+  return toCsv(rows);
 }

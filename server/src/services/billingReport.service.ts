@@ -282,7 +282,7 @@ export async function getReceipt(clinicId: string, receiptNumber: number) {
   return {
     receiptNumber: bill.receiptNumber,
     receipt: receiptLabel(bill.receiptNumber),
-    clinic: { name: clinic?.name ?? '', phone: clinic?.phone ?? '', address: clinic?.address ?? '' },
+    clinic: { name: clinic?.name ?? '', phone: clinic?.phone ?? '', address: clinic?.address ?? '', logoUrl: clinic?.settings?.logoUrl ?? '', receiptFooter: clinic?.settings?.receiptFooter ?? '', currency: clinic?.settings?.currency ?? 'PKR' },
     patientName: patient?.name ?? 'Unknown',
     patientPhone: patient?.phone ? readablePhone(patient.phone) : '',
     doctorName: doctor?.name ?? 'Unknown',

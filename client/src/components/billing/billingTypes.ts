@@ -70,7 +70,7 @@ export interface PaymentsPage {
 export interface Receipt {
   receiptNumber: number;
   receipt: string;
-  clinic: { name: string; phone: string; address: string };
+  clinic: { name: string; phone: string; address: string; logoUrl?: string; receiptFooter?: string; currency?: 'PKR' | 'USD' | 'EUR' | 'GBP' };
   patientName: string;
   patientPhone: string;
   doctorName: string;

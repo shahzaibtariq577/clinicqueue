@@ -10,7 +10,10 @@ import '../phase5.css';
 // Only these fields ever come from the public API. No phone, no names, no notes.
 interface Tracking {
   clinicName: string;
+  clinicPhone: string;
+  clinicAddress: string;
   doctorName: string;
+  lastUpdatedAt: string;
   tokenNumber: number;
   status: VisitStatus;
   paymentPending?: boolean;
@@ -51,15 +54,17 @@ export default function Track() {
   const [data, setData] = useState<Tracking | null>(null);
   const [error, setError] = useState('');
   const [live, setLive] = useState(false);
+  const [retrying, setRetrying] = useState(false);
 
   const load = useCallback(async () => {
+    setRetrying(true);
     try {
       setData(await api<Tracking>(`/public/track/${encodeURIComponent(trackingId)}`));
       setError('');
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       setError(/not found/i.test(msg) ? 'This link is not valid.' : 'Could not load your token. Please try again.');
-    }
+    } finally { setRetrying(false); }
   }, [trackingId]);
 
   useEffect(() => {
@@ -87,7 +92,8 @@ export default function Track() {
       </div>
     );
   }
-  if (!data) return <div className="track-page">Loading...</div>;
+  if (!data) return <div className="track-page"><h1>ClinicQueue</h1><p>Loading your token...</p></div>;
+  const progress = data.status === 'done' ? 100 : data.status === 'in_consultation' ? 75 : data.status === 'called' ? 50 : data.status === 'waiting' ? 25 : 0;
 
   return (
     <div className="track-page">
@@ -97,6 +103,8 @@ export default function Track() {
       <div className="track-token-label">Your token</div>
       <div className="track-token">#{data.tokenNumber}</div>
       <div className="muted">Status: {STATUS_LABEL[data.status]}</div>
+      <div className="track-progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progress}%` }} /></div>
+      <div className="track-progress-labels"><span>Waiting</span><span>Called</span><span>With doctor</span><span>Complete</span></div>
 
       <Message t={data} />
 
@@ -123,8 +131,13 @@ export default function Track() {
       )}
 
       <div className={`track-live ${live ? '' : 'off'}`}>
-        {live ? 'Live: this page updates by itself.' : 'Reconnecting... the page will update again shortly.'}
+        {live ? 'Connected — updates arrive automatically.' : 'Connection lost. Trying to reconnect…'}
       </div>
+      <p className="track-updated">Last updated: {new Date(data.lastUpdatedAt).toLocaleString()}</p>
+      {data.clinicPhone && <p className="track-contact">Clinic contact: <a href={`tel:${data.clinicPhone}`}>{data.clinicPhone}</a></p>}
+      {data.clinicAddress && <p className="track-contact">{data.clinicAddress}</p>}
+      {error && <p role="alert">{error}</p>}
+      <button type="button" className="secondary" disabled={retrying} onClick={load}>{retrying ? 'Refreshing…' : 'Refresh status'}</button>
     </div>
   );
 }

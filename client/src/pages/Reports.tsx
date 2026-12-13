@@ -18,6 +18,16 @@ interface DayStats {
   avgConsultMinutes: number | null;
 }
 
+
+interface ManagementReport {
+  patientGrowth: { month: string; newPatients: number }[];
+  patientType: { newPatients: number; returningPatients: number };
+  doctorVolume: { doctorId: string; name: string; patients: number }[];
+  peakHours: { hour: string; patients: number }[];
+  appointmentAttendanceRate: number | null;
+  financialTrend: { month: string; collections: number; refunds: number; expenses: number; net: number }[];
+}
+
 interface DailyReport {
   date: string;
   from: string; // first day of the range, "YYYY-MM-DD" (clinic time)
@@ -92,6 +102,17 @@ export default function Reports() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (!isAdmin) return;
+    let active = true;
+    setManagementLoading(true);
+    api<{ report: ManagementReport }>('/reports/management')
+      .then((data) => { if (active) { setManagement(data.report); setManagementError(''); } })
+      .catch((err) => { if (active) setManagementError(err instanceof Error ? err.message : 'Could not load management report'); })
+      .finally(() => { if (active) setManagementLoading(false); });
+    return () => { active = false; };
+  }, [isAdmin]);
+
   // A new period starts with a clean filter.
   useEffect(() => {
     setDoctorId('');
@@ -104,6 +125,9 @@ export default function Reports() {
   };
 
   const [downloading, setDownloading] = useState(false);
+  const [management, setManagement] = useState<ManagementReport | null>(null);
+  const [managementError, setManagementError] = useState('');
+  const [managementLoading, setManagementLoading] = useState(false);
   const downloadCsv = async () => {
     setDownloading(true);
     setError('');
@@ -150,6 +174,30 @@ export default function Reports() {
       {isAdmin && (
         <div className="no-print">
           <PatientsChart />
+          <section className="card management-report mt">
+            <div className="row-actions" style={{ justifyContent: 'space-between' }}>
+              <div><h2>Management overview</h2><p className="muted">Last 12 months · clinic-wide summary</p></div>
+              <button type="button" className="small secondary" onClick={() => downloadFile('/reports/management/csv', 'clinicqueue-management-report.csv').catch((e) => setManagementError(e instanceof Error ? e.message : 'Could not export report'))}>Export management CSV</button>
+            </div>
+            {managementLoading && <p className="muted">Loading management metrics…</p>}
+            {managementError && <div className="error" role="alert">{managementError}</div>}
+            {management && <>
+              <div className="report-cards">
+                <div className="stat"><b>{management.patientType.newPatients}</b><span>New patients (first visit in period)</span></div>
+                <div className="stat"><b>{management.patientType.returningPatients}</b><span>Returning patients</span></div>
+                <div className="stat"><b>{management.appointmentAttendanceRate === null ? '—' : `${management.appointmentAttendanceRate}%`}</b><span>Appointment attendance</span></div>
+              </div>
+              <h3>Monthly patient growth</h3>
+              <div className="report-table-wrap"><table><thead><tr><th>Month</th><th>New patient records</th></tr></thead><tbody>{management.patientGrowth.map((m) => <tr key={m.month}><td>{m.month}</td><td>{m.newPatients}</td></tr>)}</tbody></table></div>
+              <div className="form-grid mt">
+                <div><h3>Doctor-wise volume</h3><div className="report-table-wrap"><table><thead><tr><th>Doctor</th><th>Visits</th></tr></thead><tbody>{management.doctorVolume.map((d) => <tr key={d.doctorId}><td>{d.name}</td><td>{d.patients}</td></tr>)}</tbody></table></div></div>
+                <div><h3>Peak clinic hours</h3><div className="report-table-wrap"><table><thead><tr><th>Hour</th><th>Visits</th></tr></thead><tbody>{management.peakHours.map((h) => <tr key={h.hour}><td>{h.hour}</td><td>{h.patients}</td></tr>)}</tbody></table></div></div>
+              </div>
+              <h3 className="mt">Monthly financial trend</h3>
+              <div className="report-table-wrap"><table><thead><tr><th>Month</th><th>Collections</th><th>Refunds</th><th>Expenses</th><th>Net</th></tr></thead><tbody>{management.financialTrend.map((m) => <tr key={m.month}><td>{m.month}</td><td>{m.collections.toLocaleString()}</td><td>{m.refunds.toLocaleString()}</td><td>{m.expenses.toLocaleString()}</td><td><b>{m.net.toLocaleString()}</b></td></tr>)}</tbody></table></div>
+              <p className="muted report-note">Attendance is converted appointments divided by all appointments in the period. New/returning classification is based on whether a patient had a visit before this 12-month window. Waiting time and consultation duration remain available in the daily/range report below.</p>
+            </>}
+          </section>
         </div>
       )}
 

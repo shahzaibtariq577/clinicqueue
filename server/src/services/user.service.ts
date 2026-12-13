@@ -61,6 +61,7 @@ export async function updateUser(
   if (input.isActive !== undefined) user.isActive = input.isActive;
   if (input.password !== undefined) {
     user.passwordHash = await bcrypt.hash(input.password, BCRYPT_COST);
+    user.sessionVersion = (user.sessionVersion ?? 0) + 1;
   }
   await user.save();
   return toStaffUser(user);

@@ -12,7 +12,10 @@ import { estimateWait, minutesPerPatient, WaitEstimate } from '../utils/waitEsti
  */
 export interface PublicTracking {
   clinicName: string;
+  clinicPhone: string;
+  clinicAddress: string;
   doctorName: string;
+  lastUpdatedAt: string;
   tokenNumber: number;
   status: IVisit['status'];
   patientsAhead: number; // paid waiting/called visits ahead by priority and manual queue order
@@ -34,11 +37,13 @@ async function paidVisitIds(visit: VisitLike): Promise<Set<string>> {
 
 async function loadNames(visit: VisitLike) {
   const [clinic, doctor] = await Promise.all([
-    Clinic.findById(visit.clinicId).select('name settings'),
+    Clinic.findById(visit.clinicId).select('name phone address settings'),
     User.findOne({ _id: visit.doctorId, clinicId: visit.clinicId }).select('name'),
   ]);
   return {
     clinicName: clinic?.name ?? '',
+    clinicPhone: clinic?.phone ?? '',
+    clinicAddress: clinic?.address ?? '',
     doctorName: (doctor?.name as string | undefined) ?? '',
     defaultMinutes: clinic?.settings?.defaultConsultMinutes ?? 10,
   };
@@ -69,8 +74,8 @@ function waitFor(
 }
 
 /** Removes the helper field so it never reaches the public response. */
-function publicNames(n: { clinicName: string; doctorName: string }) {
-  return { clinicName: n.clinicName, doctorName: n.doctorName };
+function publicNames(n: { clinicName: string; clinicPhone: string; clinicAddress: string; doctorName: string }) {
+  return { clinicName: n.clinicName, clinicPhone: n.clinicPhone, clinicAddress: n.clinicAddress, doctorName: n.doctorName };
 }
 
 async function nowServing(visit: VisitLike): Promise<number | null> {
@@ -120,6 +125,7 @@ export async function getPublicTracking(trackingId: string): Promise<PublicTrack
 
   return {
     ...publicNames(names),
+    lastUpdatedAt: new Date().toISOString(),
     tokenNumber: visit.tokenNumber,
     status: visit.status,
     patientsAhead: ahead,
@@ -169,6 +175,7 @@ export async function snapshotsAfterChange(changed: VisitLike): Promise<{ tracki
       trackingId: t.trackingId,
       data: {
         ...publicNames(names),
+        lastUpdatedAt: new Date().toISOString(),
         tokenNumber: t.tokenNumber,
         status: t.status,
         patientsAhead: ahead,

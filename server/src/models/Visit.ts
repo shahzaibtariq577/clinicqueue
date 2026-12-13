@@ -117,6 +117,7 @@ const visitSchema = new Schema<IVisit>(
 );
 
 visitSchema.index({ clinicId: 1, doctorId: 1, date: 1, status: 1 });
+visitSchema.index({ clinicId: 1, date: 1 }); // clinic-wide date-range reports
 
 // A token number can never repeat for the same doctor on the same day.
 visitSchema.index({ clinicId: 1, doctorId: 1, date: 1, tokenNumber: 1 }, { unique: true });

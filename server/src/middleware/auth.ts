@@ -34,8 +34,8 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
     _id: payload.userId,
     clinicId: payload.clinicId,
     isActive: true,
-  }).select('role name');
-  if (!user) throw new AppError(401, 'Invalid or expired token');
+  }).select('role name sessionVersion');
+  if (!user || (payload.sessionVersion ?? 0) !== (user.sessionVersion ?? 0)) throw new AppError(401, 'Invalid or expired token');
 
   req.auth = {
     userId: payload.userId,

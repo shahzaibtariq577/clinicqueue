@@ -6,6 +6,7 @@ export interface AuthPayload {
   userId: string;
   clinicId: string;
   role: Role;
+  sessionVersion?: number;
 }
 
 export function signToken(payload: AuthPayload): string {
@@ -20,5 +21,5 @@ export function verifyToken(token: string): AuthPayload {
   if (!decoded.userId || !decoded.clinicId || !decoded.role) {
     throw new Error('Malformed token payload');
   }
-  return { userId: decoded.userId, clinicId: decoded.clinicId, role: decoded.role };
+  return { userId: decoded.userId, clinicId: decoded.clinicId, role: decoded.role, sessionVersion: Number(decoded.sessionVersion ?? 0) };
 }

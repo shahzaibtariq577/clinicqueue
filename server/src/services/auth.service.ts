@@ -53,12 +53,15 @@ export async function login(input: LoginInput) {
     throw new AppError(401, 'Invalid email or password');
   }
 
+  user.lastLoginAt = new Date();
+  await user.save();
   const clinic = await Clinic.findById(user.clinicId);
   return {
     token: signToken({
       userId: user._id.toString(),
       clinicId: user.clinicId.toString(),
       role: user.role,
+      sessionVersion: user.sessionVersion ?? 0,
     }),
     user: toPublicUser(user),
     clinic: clinic ? { id: clinic._id.toString(), name: clinic.name } : null,

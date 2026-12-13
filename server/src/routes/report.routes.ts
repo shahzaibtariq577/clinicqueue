@@ -15,6 +15,10 @@ router.get('/daily', requireRole('admin', 'receptionist', 'doctor'), asyncHandle
 // Same limits as /daily, as a CSV file.
 router.get('/daily/csv', requireRole('admin', 'receptionist', 'doctor'), asyncHandler(async (req, res) => controller.dailyCsv(req, res)));
 
+// Clinic-wide management metrics are admin-only.
+router.get('/management', requireRole('admin'), asyncHandler(async (req, res) => controller.management(req, res)));
+router.get('/management/csv', requireRole('admin'), asyncHandler(async (req, res) => controller.managementCsv(req, res)));
+
 // The chart is for the clinic admin only.
 router.get('/trend', requireRole('admin'), asyncHandler(async (req, res) => controller.trend(req, res)));
 

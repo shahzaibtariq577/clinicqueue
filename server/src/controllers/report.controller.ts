@@ -24,3 +24,16 @@ export async function dailyCsv(req: Request, res: Response) {
   // The BOM at the start makes Excel read the file as UTF-8 (so Urdu or accented names look right).
   res.send(`\uFEFF${csv}`);
 }
+
+export async function management(_req: Request, res: Response) {
+  res.set('Cache-Control', 'no-store');
+  res.json({ report: await reportService.managementReport(_req.auth!.clinicId) });
+}
+
+export async function managementCsv(_req: Request, res: Response) {
+  const csv = await reportService.managementReportCsv(_req.auth!.clinicId);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename=clinicqueue-management-report.csv');
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(`\uFEFF${csv}`);
+}

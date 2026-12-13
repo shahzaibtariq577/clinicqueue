@@ -202,4 +202,7 @@ export interface ClinicSettings {
   defaultConsultMinutes: number;
   doctorFee: number; // whole rupees
   workingHours: WorkingDay[]; // always 7 days, Monday first
+  logoUrl: string; currency: 'PKR' | 'USD' | 'EUR' | 'GBP'; timezone: string; appointmentLeadDays: number;
+  receiptFooter: string; prescriptionFooter: string;
+  notifications: { appointmentReminders: boolean; paymentAlerts: boolean; queueUpdates: boolean };
 }

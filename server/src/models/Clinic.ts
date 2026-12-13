@@ -22,6 +22,13 @@ const clinicSchema = new Schema(
       doctorFee: { type: Number, default: 0, min: 0 },
       // Not set for older clinics: the API then shows the defaults (see utils/clinicSettings.ts).
       workingHours: { type: [workingDaySchema], default: undefined },
+      logoUrl: { type: String, trim: true, maxlength: 500 },
+      currency: { type: String, enum: ['PKR', 'USD', 'EUR', 'GBP'], default: 'PKR' },
+      timezone: { type: String, default: 'Asia/Karachi', maxlength: 80 },
+      appointmentLeadDays: { type: Number, min: 1, max: 90, default: 90 },
+      receiptFooter: { type: String, trim: true, maxlength: 300 },
+      prescriptionFooter: { type: String, trim: true, maxlength: 300 },
+      notifications: { appointmentReminders: { type: Boolean, default: true }, paymentAlerts: { type: Boolean, default: true }, queueUpdates: { type: Boolean, default: true } },
     },
   },
   { timestamps: true }

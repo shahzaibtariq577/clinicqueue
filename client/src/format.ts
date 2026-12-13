@@ -98,7 +98,9 @@ export function formatDateTime(iso: string): string {
 }
 
 /** 18000 -> "Rs 18,000" */
-export const rupees = (n: number): string => `Rs ${Math.round(n).toLocaleString('en-US')}`;
+let activeCurrency: 'PKR' | 'USD' | 'EUR' | 'GBP' = 'PKR';
+export function setCurrency(currency: 'PKR' | 'USD' | 'EUR' | 'GBP' | undefined) { activeCurrency = currency ?? 'PKR'; }
+export const rupees = (n: number): string => new Intl.NumberFormat('en-US', { style: 'currency', currency: activeCurrency, maximumFractionDigits: 0 }).format(Math.round(n));
 
 /** Today as "YYYY-MM-DD" in clinic time (Pakistan), the same rule as the server. */
 export const todayInClinic = (): string =>

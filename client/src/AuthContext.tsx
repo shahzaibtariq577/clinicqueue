@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { api, getToken, setToken } from './api';
 import type { ClinicSettings } from './types';
+import { setCurrency } from './format';
 
 export type Role = 'admin' | 'receptionist' | 'doctor';
 
@@ -11,6 +12,7 @@ export interface User {
   role: Role;
   isActive: boolean;
   speciality: string | null;
+  lastLoginAt?: string | null;
   /** Consultation fee in rupees. Only sent by the admin's staff list, and only for doctors. */
   fee?: number | null;
 }
@@ -61,6 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [clinic, setClinic] = useState<Clinic | null>(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => { setCurrency(clinic?.settings?.currency); }, [clinic?.settings?.currency]);
 
   // On page load: if a token is saved, ask the server who we are.
   useEffect(() => {

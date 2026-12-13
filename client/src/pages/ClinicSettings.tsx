@@ -22,6 +22,9 @@ interface FormState {
   minutes: string; // kept as text while typing
   fee: string;
   hours: WorkingDay[];
+  logoUrl: string; currency: 'PKR' | 'USD' | 'EUR' | 'GBP'; timezone: string; appointmentLeadDays: string;
+  receiptFooter: string; prescriptionFooter: string;
+  notifications: { appointmentReminders: boolean; paymentAlerts: boolean; queueUpdates: boolean };
 }
 
 type Errors = {
@@ -30,7 +33,7 @@ type Errors = {
   address?: string;
   minutes?: string;
   fee?: string;
-  hours: Partial<Record<WeekDay, string>>;
+  hours: Partial<Record<WeekDay, string>>; logoUrl?: string; appointmentLeadDays?: string;
 };
 
 function toForm(c: Clinic): FormState {
@@ -42,6 +45,9 @@ function toForm(c: Clinic): FormState {
     minutes: String(s?.defaultConsultMinutes ?? 10),
     fee: String(s?.doctorFee ?? 0),
     hours: (s?.workingHours ?? []).map((d) => ({ ...d })),
+    logoUrl: s?.logoUrl ?? '', currency: s?.currency ?? 'PKR', timezone: s?.timezone ?? 'Asia/Karachi',
+    appointmentLeadDays: String(s?.appointmentLeadDays ?? 90), receiptFooter: s?.receiptFooter ?? '', prescriptionFooter: s?.prescriptionFooter ?? '',
+    notifications: s?.notifications ?? { appointmentReminders: true, paymentAlerts: true, queueUpdates: true },
   };
 }
 
@@ -60,6 +66,8 @@ function validate(f: FormState): Errors {
   const fee = Number(f.fee);
   if (!isWholeNumber(f.fee) || fee > 1_000_000) e.fee = 'Enter the fee in whole rupees, from 0 to 1,000,000.';
 
+  if (f.logoUrl && !/^https:\/\//i.test(f.logoUrl)) e.logoUrl = 'Use a secure https:// image URL.';
+  if (!isWholeNumber(f.appointmentLeadDays) || Number(f.appointmentLeadDays) < 1 || Number(f.appointmentLeadDays) > 90) e.appointmentLeadDays = 'Enter 1 to 90 days.';
   for (const d of f.hours) {
     if (d.isOpen && (!d.open || !d.close)) e.hours[d.day] = 'Set both times.';
     else if (d.isOpen && d.close <= d.open) e.hours[d.day] = 'Closing time must be after opening time.';
@@ -135,6 +143,8 @@ export default function ClinicSettings() {
           defaultConsultMinutes: Number(form.minutes),
           doctorFee: Number(form.fee),
           workingHours: form.hours,
+          logoUrl: form.logoUrl.trim(), currency: form.currency, timezone: form.timezone, appointmentLeadDays: Number(form.appointmentLeadDays),
+          receiptFooter: form.receiptFooter.trim(), prescriptionFooter: form.prescriptionFooter.trim(), notifications: form.notifications,
         },
       });
       const next = toForm(data.clinic);
@@ -202,6 +212,42 @@ export default function ClinicSettings() {
               <input value={form.fee} inputMode="numeric" onChange={(e) => set('fee', e.target.value)} />
             </FormField>
           </div>
+        </section>
+
+        <section className="card">
+          <h2>Branding and documents</h2>
+          <FormField label="Clinic logo URL" optional error={errors.logoUrl} hint="Use a secure HTTPS image link. Leave empty to use text branding.">
+            <input value={form.logoUrl} maxLength={500} onChange={(e) => set('logoUrl', e.target.value)} placeholder="https://example.com/clinic-logo.png" />
+          </FormField>
+          <div className="form-grid">
+            <FormField label="Currency">
+              <select value={form.currency} onChange={(e) => set('currency', e.target.value as FormState['currency'])}>
+                <option value="PKR">PKR — Pakistani Rupee</option><option value="USD">USD — US Dollar</option><option value="EUR">EUR — Euro</option><option value="GBP">GBP — Pound Sterling</option>
+              </select>
+            </FormField>
+            <FormField label="Clinic time zone" hint="Stored for clinic configuration; existing date and queue calculations currently remain Pakistan time.">
+              <select value={form.timezone} onChange={(e) => set('timezone', e.target.value)}>
+                <option value="Asia/Karachi">Asia/Karachi</option><option value="Europe/Berlin">Europe/Berlin</option><option value="Europe/Rome">Europe/Rome</option><option value="UTC">UTC</option>
+              </select>
+            </FormField>
+            <FormField label="Appointment booking window (days)" error={errors.appointmentLeadDays}>
+              <input type="number" min="1" max="90" value={form.appointmentLeadDays} onChange={(e) => set('appointmentLeadDays', e.target.value)} />
+            </FormField>
+          </div>
+          <FormField label="Receipt footer" optional>
+            <textarea maxLength={300} value={form.receiptFooter} onChange={(e) => set('receiptFooter', e.target.value)} rows={2} />
+          </FormField>
+          <FormField label="Prescription footer" optional>
+            <textarea maxLength={300} value={form.prescriptionFooter} onChange={(e) => set('prescriptionFooter', e.target.value)} rows={2} />
+          </FormField>
+        </section>
+
+        <section className="card">
+          <h2>Notification preferences</h2>
+          <label className="day-check"><input type="checkbox" checked={form.notifications.appointmentReminders} onChange={(e) => set('notifications', { ...form.notifications, appointmentReminders: e.target.checked })} /> Appointment reminders</label>
+          <label className="day-check"><input type="checkbox" checked={form.notifications.paymentAlerts} onChange={(e) => set('notifications', { ...form.notifications, paymentAlerts: e.target.checked })} /> Payment alerts</label>
+          <label className="day-check"><input type="checkbox" checked={form.notifications.queueUpdates} onChange={(e) => set('notifications', { ...form.notifications, queueUpdates: e.target.checked })} /> Queue updates</label>
+          <p className="muted">These preferences are saved for future notification integrations. They do not enable email or SMS delivery by themselves.</p>
         </section>
 
         <section className="card">

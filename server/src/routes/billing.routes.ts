@@ -130,7 +130,8 @@ router.get('/export.csv', requireRole('admin'), asyncHandler(async (req, res) =>
 router.get('/financial-export.csv', requireRole('admin'), asyncHandler(async(req,res)=>{
   const range=readRange(req.query); const from=range.from??'0000-01-01'; const to=range.to??todayString();
   const [totals,ledger]=await Promise.all([financial.financialTotals(req.auth!.clinicId,range.from,range.to),financial.financialLedger(req.auth!.clinicId,from,to)]);
-  const rows:(string|number)[][]=[['Financial summary','Amount (PKR)'],['Gross collections',totals.grossCollections],['Refunds',totals.totalRefunds],['Net collections',totals.netCollections],['Expenses',totals.totalExpenses],['Net after expenses',totals.netAfterExpenses],[],['Record type','Date','Reference','Amount','Method','Reason / description']];
+  const clinicCurrency = (await Clinic.findById(req.auth!.clinicId).select('settings.currency'))?.settings?.currency ?? 'PKR';
+  const rows:(string|number)[][]=[['Financial summary','Amount (' + clinicCurrency + ')'],['Gross collections',totals.grossCollections],['Refunds',totals.totalRefunds],['Net collections',totals.netCollections],['Expenses',totals.totalExpenses],['Net after expenses',totals.netAfterExpenses],[],['Record type','Date','Reference','Amount','Method','Reason / description']];
   for(const r of ledger.refunds) rows.push([r.kind,r.date,r.receiptNumber??r.paymentId,r.amount,r.method,r.reason]);
   for(const e of ledger.expenses) rows.push(['Expense',e.date,e.category,e.amount,e.method,e.description]);
   for(const c of ledger.cashClosings) rows.push(['Cash closing',c.date,'Expected / counted',c.expectedClosing,`Variance ${c.variance}`,c.notes]);
@@ -144,7 +145,7 @@ router.get('/report.pdf', requireRole('admin'), asyncHandler(async (req, res) =>
   const [records, clinic] = await Promise.all([reports.loadPayments(clinicId, range), Clinic.findById(clinicId)]);
   const totals = await financial.financialTotals(clinicId,range.from,range.to);
   const pdf = buildReportPdf({
-    clinic: { name: clinic?.name ?? '', phone: clinic?.phone ?? '', address: clinic?.address ?? '' },
+    clinic: { name: clinic?.name ?? '', phone: clinic?.phone ?? '', address: clinic?.address ?? '', currency: clinic?.settings?.currency ?? 'PKR' },
     range,
     summary: { ...reports.summarizePayments(records), ...totals },
     records,

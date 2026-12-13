@@ -11,6 +11,9 @@ const userSchema = new Schema(
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ROLES, required: true },
     isActive: { type: Boolean, default: true },
+    lastLoginAt: { type: Date },
+    // Incremented after password resets to invalidate every previously issued JWT.
+    sessionVersion: { type: Number, default: 0, min: 0 },
     speciality: { type: String, trim: true },
     // doctors only; empty means the clinic hours and consultation minutes
     workDays: { type: [{ _id: false, day: String, isOpen: Boolean, open: String, close: String }], default: undefined },
@@ -30,6 +33,7 @@ interface PublicUserSource {
   role: string;
   isActive: boolean;
   speciality?: string | null;
+  lastLoginAt?: Date | null;
 }
 
 /** The only shape of a user that ever leaves the API. Never includes passwordHash. */
@@ -42,5 +46,6 @@ export function toPublicUser(u: PublicUserSource) {
     role: u.role,
     isActive: u.isActive,
     speciality: u.speciality ?? null,
+    lastLoginAt: u.lastLoginAt ?? null,
   };
 }

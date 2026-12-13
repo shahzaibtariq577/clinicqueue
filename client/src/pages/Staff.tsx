@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { Role, useAuth, User } from '../AuthContext';
 import { rupees } from '../format';
+import DoctorSchedule from '../components/DoctorSchedule';
 import { ConfirmDialog, Column, DataTable, ErrorBanner, FormField, Modal, PageHeader, SearchInput, StatCard, useToast } from '../ui';
 
 type RoleFilter = 'all' | Role;
@@ -65,6 +66,9 @@ export default function Staff() {
   const [editError, setEditError] = useState('');
   const [editSaving, setEditSaving] = useState(false);
   const [feeConfirm, setFeeConfirm] = useState<{ doctor: User; newFee: number } | null>(null);
+  const [resetTarget, setResetTarget] = useState<User | null>(null);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetSaving, setResetSaving] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -223,6 +227,7 @@ export default function Staff() {
       ),
     },
     { key: 'email', header: 'Email', render: (u) => u.email },
+    { key: 'lastLogin', header: 'Last login', render: (u) => u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : <span className="muted">Never</span> },
     {
       key: 'fee',
       header: 'Consultation fee',
@@ -247,6 +252,7 @@ export default function Staff() {
       render: (u) => (
         <div className="row-actions">
           {u.role === 'doctor' && <button type="button" className="small secondary" onClick={() => openEdit(u)}>Edit</button>}
+          <button type="button" className="small secondary" onClick={() => { setResetTarget(u); setResetPassword(''); }}>Reset password</button>
           {u.id === me?.id ? (
             <span className="muted">-</span>
           ) : u.isActive ? (
@@ -335,6 +341,18 @@ export default function Staff() {
           />
         </div>
       </div>
+
+      <DoctorSchedule doctors={users.filter((u) => u.role === 'doctor' && u.isActive).map((u) => ({ id: u.id, name: u.name }))} onSaved={load} />
+
+      <Modal open={Boolean(resetTarget)} title={`Reset password${resetTarget ? ` — ${resetTarget.name}` : ''}`} onClose={() => setResetTarget(null)} busy={resetSaving}>
+        <form onSubmit={async (e) => { e.preventDefault(); if (!resetTarget || resetPassword.length < 8) return; setResetSaving(true); try { await api(`/users/${resetTarget.id}`, { method: 'PATCH', body: { password: resetPassword } }); toast.success('Password reset. All existing sessions for this account have been signed out.'); setResetTarget(null); setResetPassword(''); await load(); } catch (err) { toast.error(err instanceof Error ? err.message : 'Could not reset password'); } finally { setResetSaving(false); } }}>
+          <FormField label="Temporary password" required hint="At least 8 characters. Share it with the staff member privately.">
+            <input type="password" autoComplete="new-password" minLength={8} value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} />
+          </FormField>
+          <p className="muted">Resetting the password immediately invalidates all sessions for this account.</p>
+          <div className="dialog-actions mt"><button type="button" className="secondary" onClick={() => setResetTarget(null)} disabled={resetSaving}>Cancel</button><button type="submit" disabled={resetSaving || resetPassword.length < 8}>{resetSaving ? 'Resetting…' : 'Reset password'}</button></div>
+        </form>
+      </Modal>
 
       <Modal open={addOpen} title="Add staff" onClose={closeAdd} busy={saving}>
         <form onSubmit={onAdd} noValidate>

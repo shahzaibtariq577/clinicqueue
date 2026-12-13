@@ -30,6 +30,8 @@ interface ClinicSource {
     defaultConsultMinutes?: number | null;
     doctorFee?: number | null;
     workingHours?: { day: string; isOpen: boolean; open: string; close: string }[] | null;
+    logoUrl?: string; currency?: string; timezone?: string; appointmentLeadDays?: number; receiptFooter?: string; prescriptionFooter?: string;
+    notifications?: { appointmentReminders?: boolean; paymentAlerts?: boolean; queueUpdates?: boolean };
   } | null;
 }
 
@@ -50,6 +52,13 @@ export function toPublicClinic(c: ClinicSource) {
       defaultConsultMinutes: c.settings?.defaultConsultMinutes ?? DEFAULT_CONSULT_MINUTES,
       doctorFee: c.settings?.doctorFee ?? DEFAULT_DOCTOR_FEE,
       workingHours,
+      logoUrl: c.settings?.logoUrl ?? '',
+      currency: c.settings?.currency ?? 'PKR',
+      timezone: c.settings?.timezone ?? 'Asia/Karachi',
+      appointmentLeadDays: c.settings?.appointmentLeadDays ?? 90,
+      receiptFooter: c.settings?.receiptFooter ?? '',
+      prescriptionFooter: c.settings?.prescriptionFooter ?? '',
+      notifications: { appointmentReminders: c.settings?.notifications?.appointmentReminders ?? true, paymentAlerts: c.settings?.notifications?.paymentAlerts ?? true, queueUpdates: c.settings?.notifications?.queueUpdates ?? true },
     },
   };
 }

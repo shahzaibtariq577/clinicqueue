@@ -20,6 +20,15 @@ export async function updateClinicSettings(clinicId: string, input: UpdateClinic
     set['settings.defaultConsultMinutes'] = input.defaultConsultMinutes;
   }
   if (input.doctorFee !== undefined) set['settings.doctorFee'] = input.doctorFee;
+  if (input.logoUrl !== undefined) set['settings.logoUrl'] = input.logoUrl;
+  if (input.currency !== undefined) set['settings.currency'] = input.currency;
+  if (input.timezone !== undefined) set['settings.timezone'] = input.timezone;
+  if (input.appointmentLeadDays !== undefined) set['settings.appointmentLeadDays'] = input.appointmentLeadDays;
+  if (input.receiptFooter !== undefined) set['settings.receiptFooter'] = input.receiptFooter;
+  if (input.prescriptionFooter !== undefined) set['settings.prescriptionFooter'] = input.prescriptionFooter;
+  if (input.notifications !== undefined) {
+    for (const [key, value] of Object.entries(input.notifications)) set[`settings.notifications.${key}`] = value;
+  }
   if (input.workingHours !== undefined) {
     // Always saved Monday to Sunday, whatever order the client sent.
     set['settings.workingHours'] = [...input.workingHours].sort(

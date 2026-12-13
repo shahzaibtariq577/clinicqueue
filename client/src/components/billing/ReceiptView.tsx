@@ -64,6 +64,7 @@ export default function ReceiptView({ receiptNumber, onClose }: Props) {
       {!receipt && !error && <LoadingSkeleton lines={5} />}
       {receipt && (
         <>
+          {receipt.clinic.logoUrl && <img className="document-logo" src={receipt.clinic.logoUrl} alt="Clinic logo" />}
           <h2>{receipt.clinic.name}</h2>
           <p className="receipt-sub">{[receipt.clinic.address, receipt.clinic.phone].filter(Boolean).join(' | ')}</p>
           <p className="receipt-title">Payment receipt</p>
@@ -83,7 +84,7 @@ export default function ReceiptView({ receiptNumber, onClose }: Props) {
             <div className="strong"><dt>Amount paid</dt><dd>{rupees(receipt.amount)}</dd></div>
           </dl>
           <div className="receipt-foot">
-            <p>Thank you! Please keep this receipt.</p>
+            <p>{receipt.clinic.receiptFooter || 'Thank you! Please keep this receipt.'}</p>
             <div className="stamp">
               <b>PAID</b>
             </div>

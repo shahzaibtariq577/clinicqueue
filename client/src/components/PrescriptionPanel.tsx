@@ -13,7 +13,7 @@ interface MedicineOption { id: string; name: string; dosageForm: string; route: 
 interface Version { savedAt: string; items: PrescriptionItem[]; advice: string }
 export interface PrescriptionData {
   visitId: string; date: string; tokenNumber: number;
-  clinic: { name: string; phone: string; address: string };
+  clinic: { name: string; phone: string; address: string; logoUrl?: string; prescriptionFooter?: string };
   patient: { name: string; age: number | null; gender: string | null };
   doctor: { name: string; speciality: string | null };
   prescription: { items: PrescriptionItem[]; advice: string; updatedAt: string; versions?: Version[] } | null;
@@ -126,12 +126,14 @@ export default function PrescriptionPanel({ visitId, onDirtyChange }: { visitId:
       </details>)}
     </div>}
     {printing && rx && <div className="receipt rx">
+      {data.clinic.logoUrl && <img className="document-logo" src={data.clinic.logoUrl} alt="Clinic logo" />}
       <h2>{data.clinic.name}</h2><p className="receipt-sub">{[data.clinic.address,data.clinic.phone].filter(Boolean).join(' | ')}</p>
       <p className="receipt-title">Prescription</p>
       <dl>{[['Patient',[data.patient.name,age,gender].filter(Boolean).join(', ')],['Date',formatDay(data.date)],['Token',`#${data.tokenNumber}`],['Doctor',[data.doctor.name,data.doctor.speciality].filter(Boolean).join(' - ')]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <p className="rx-mark">Rx</p><ol className="rx-list">{rx.items.map((m,i)=><li key={i}><b>{m.name}</b><div className="rx-detail">{[m.dose,m.dosageForm,m.route,m.frequency,m.days?`${m.days} days`:'',m.quantity,m.instructions].filter(Boolean).join(' · ')}</div></li>)}</ol>
       {rx.advice && <p className="rx-advice-print"><b>Advice:</b> {rx.advice}</p>}
       <div className="rx-sign"><span>{data.doctor.name}</span></div>
+      {data.clinic.prescriptionFooter && <p className="receipt-sub">{data.clinic.prescriptionFooter}</p>}
       <div className="receipt-buttons"><button type="button" onClick={()=>window.print()}>Print / Save as PDF</button><button type="button" onClick={()=>setPrinting(false)}>Close</button></div>
     </div>}
   </div>;

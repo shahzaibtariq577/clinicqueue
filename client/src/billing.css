@@ -59,3 +59,4 @@ button.chip.on:hover { background: var(--navy-hover); }
 .bill-bar-track i { display: block; width: 100%; background: #4f46e5; border-radius: 4px 4px 0 0; }
 .bill-bar small { font-size: 11px; color: #64748b; }
 @media print { .receipt { width: 100%; max-width: 380px; } .receipt dl div { break-inside: avoid; padding: 5px 0; } }
+.document-logo { display: block; max-width: 120px; max-height: 64px; object-fit: contain; margin: 0 auto 8px; }

@@ -1,5 +1,5 @@
 import { DayRange } from '../utils/billingRange';
-import { clinicDateTime, rs } from '../utils/money';
+import { clinicDateTime } from '../utils/money';
 import { fitText, PdfDocument, Rgb } from '../utils/pdf';
 import { METHOD_LABEL, PaymentRecord, ReceiptData, Summary } from './billingReport.service';
 
@@ -15,7 +15,7 @@ interface Col {
 }
 
 interface ReportInput {
-  clinic: { name: string; phone: string; address: string };
+  clinic: { name: string; phone: string; address: string; currency?: string };
   range: DayRange;
   summary: Summary;
   records: PaymentRecord[];
@@ -25,6 +25,7 @@ interface ReportInput {
 /** The printable financial report (A4, landscape). */
 export function buildReportPdf(input: ReportInput): Buffer {
   const { clinic, range, summary, records } = input;
+  const money = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: clinic.currency ?? 'PKR', maximumFractionDigits: 0 }).format(Math.round(n));
   const generated = clinicDateTime(input.generatedAt ?? new Date());
   const doc = new PdfDocument(842, 595);
   const M = 36; // page margin
@@ -59,11 +60,11 @@ export function buildReportPdf(input: ReportInput): Buffer {
 
   // ----- headline numbers -----
   const boxes: [string, string][] = [
-    ['Gross collections', rs(summary.grossCollections ?? summary.collection)],
-    ['Refunds', rs(summary.totalRefunds ?? 0)],
-    ['Net collections', rs(summary.netCollections ?? summary.collection)],
-    ['Expenses', rs(summary.totalExpenses ?? 0)],
-    ['Net after expenses', rs(summary.netAfterExpenses ?? summary.collection)],
+    ['Gross collections', money(summary.grossCollections ?? summary.collection)],
+    ['Refunds', money(summary.totalRefunds ?? 0)],
+    ['Net collections', money(summary.netCollections ?? summary.collection)],
+    ['Expenses', money(summary.totalExpenses ?? 0)],
+    ['Net after expenses', money(summary.netAfterExpenses ?? summary.collection)],
   ];
   const boxW = (RIGHT - M - 4 * 8) / 5;
   boxes.forEach(([label, value], i) => {
@@ -117,7 +118,7 @@ export function buildReportPdf(input: ReportInput): Buffer {
   }
   for (const d of summary.byDoctor) {
     need(20);
-    drawRow(docCols, [d.doctorName, String(d.patients), rs(d.collection)], M);
+    drawRow(docCols, [d.doctorName, String(d.patients), money(d.collection)], M);
   }
   y += 14;
 
@@ -132,7 +133,7 @@ export function buildReportPdf(input: ReportInput): Buffer {
   if (summary.byMethod.length === 0) drawRow(methodCols, ['No payments in this range', '', ''], M);
   for (const m of summary.byMethod) {
     need(20);
-    drawRow(methodCols, [m.label, String(m.payments), rs(m.collection)], M);
+    drawRow(methodCols, [m.label, String(m.payments), money(m.collection)], M);
   }
   y += 14;
 
@@ -159,7 +160,7 @@ export function buildReportPdf(input: ReportInput): Buffer {
     }
     drawRow(
       txCols,
-      [r.receipt, clinicDateTime(r.paidAt), r.patientName, r.doctorName, String(r.token), rs(r.fee), rs(r.amount), METHOD_LABEL[r.method], r.status],
+      [r.receipt, clinicDateTime(r.paidAt), r.patientName, r.doctorName, String(r.token), money(r.fee), money(r.amount), METHOD_LABEL[r.method], r.status],
       M
     );
   }
@@ -169,7 +170,7 @@ export function buildReportPdf(input: ReportInput): Buffer {
   y += 6;
   doc.line(page, M, y, RIGHT, y, 1.2, INK);
   y += 18;
-  doc.text(page, RIGHT, y, `Net collections after refunds: ${rs(summary.netCollections ?? summary.collection)} (gross ${rs(summary.grossCollections ?? summary.collection)})`, {
+  doc.text(page, RIGHT, y, `Net collections after refunds: ${money(summary.netCollections ?? summary.collection)} (gross ${money(summary.grossCollections ?? summary.collection)})`, {
     size: 12,
     bold: true,
     color: INK,
@@ -194,6 +195,7 @@ export function buildReceiptPdf(r: ReceiptData): Buffer {
   const RIGHT = doc.width - M;
   const MID = doc.width / 2;
   let y = 56;
+  const receiptMoney = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: r.clinic.currency ?? 'PKR', maximumFractionDigits: 0 }).format(Math.round(n));
 
   doc.text(page, MID, y, (r.clinic.name || 'Clinic').toUpperCase(), { size: 22, bold: true, color: BRAND, align: 'center' });
   y += 18;
@@ -216,10 +218,10 @@ export function buildReceiptPdf(r: ReceiptData): Buffer {
     ...(r.patientPhone ? ([['Patient phone', r.patientPhone]] as [string, string][]) : []),
     ['Doctor', r.doctorName],
     ['Token number', `#${r.token}`],
-    ['Consultation fee', rs(r.fee)],
-    ...(r.discount > 0 ? ([['Discount', `- ${rs(r.discount)}`]] as [string, string][]) : []),
+    ['Consultation fee', receiptMoney(r.fee)],
+    ...(r.discount > 0 ? ([['Discount', `- ${receiptMoney(r.discount)}`]] as [string, string][]) : []),
     ['Payment method', r.methodLabel],
-    ['Amount paid', rs(r.amount), true],
+    ['Amount paid', receiptMoney(r.amount), true],
   ];
   for (const [label, value, strong] of lines) {
     if (label === 'Consultation fee') {
@@ -239,7 +241,7 @@ export function buildReceiptPdf(r: ReceiptData): Buffer {
   }
 
   y += 16;
-  doc.text(page, M, y, 'Thank you. Please keep this receipt.', { size: 9.5, color: GREY });
+  doc.text(page, M, y, r.clinic.receiptFooter || 'Thank you. Please keep this receipt.', { size: 9.5, color: GREY });
   doc.text(page, RIGHT, y + 4, 'PAID', { size: 22, bold: true, color: [0.72, 0.11, 0.11], align: 'right' });
 
   return doc.toBuffer();
