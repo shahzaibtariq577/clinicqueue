@@ -1,8 +1,8 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
-import { useAuth } from '../AuthContext';
 import { formatClock, formatElapsed, formatPhone, formatSpan, formatWait, isWhatsAppPhone, STATUS_LABEL, waitMinutes, whatsappLink } from '../format';
+import { useAuth } from '../AuthContext';
 import { useNow, useTodayVisits } from '../hooks/useTodayVisits';
 import { Doctor, Patient, Visit, VisitStatus } from '../types';
 import '../phase5.css';
@@ -32,8 +32,8 @@ interface Created { token: number; patient: string; doctor: string }
 interface QueueHistoryItem { action: string; actorName: string; actorRole: string; at: string; reason: string; from: string | null; to: string | null }
 
 export default function Queue() {
-  const toast = useToast();
   const { clinic } = useAuth();
+  const toast = useToast();
   const [params, setParams] = useSearchParams();
   const now = useNow();
 
@@ -133,10 +133,9 @@ export default function Queue() {
   // The message the receptionist sends on WhatsApp. Simple English, with the patient's own link.
   const whatsappMessage = (v: Visit) => {
     const doctor = v.doctor ? ` for Dr. ${v.doctor.name.replace(/^dr\.?\s+/i, '')}` : '';
-    return (
-      `Hello ${v.patient?.name ?? ''}, your token number is #${v.tokenNumber}${doctor}.\n` +
-      `You can see your place in the queue live here:\n${patientLink(v)}`
-    );
+    const template = clinic?.settings?.notifications?.whatsappTemplates?.tokenUpdate;
+    const fallback = `Hello {patientName}, your token number is #{tokenNumber}${doctor}.\nYou can see your place in the queue live here:\n{trackingLink}`;
+    return (template?.trim() || fallback).replaceAll('{patientName}', v.patient?.name ?? '').replaceAll('{tokenNumber}', String(v.tokenNumber)).replaceAll('{doctorName}', v.doctor?.name ?? '').replaceAll('{clinicName}', clinic?.name ?? 'the clinic').replaceAll('{trackingLink}', patientLink(v));
   };
 
   const copyLink = async (v: Visit) => {
@@ -229,7 +228,7 @@ export default function Queue() {
           <button type="button" className="small secondary" onClick={() => void showHistory(v)}>History</button>
           <a className="btn small secondary" href={`/t/${v.trackingId}`} target="_blank" rel="noopener noreferrer">Patient page</a>
           <button type="button" className="small secondary" onClick={() => copyLink(v)}>Copy link</button>
-          {v.patient && isWhatsAppPhone(v.patient.phone) && (v.status === 'waiting' || v.status === 'called') && (
+          {clinic?.settings?.notifications?.whatsappQueueUpdates !== false && v.patient && isWhatsAppPhone(v.patient.phone) && (v.status === 'waiting' || v.status === 'called') && (
             <a className="whatsapp" href={whatsappLink(v.patient.phone, whatsappMessage(v))} target="_blank" rel="noopener noreferrer">
               WhatsApp
             </a>

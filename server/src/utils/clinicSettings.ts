@@ -31,7 +31,7 @@ interface ClinicSource {
     doctorFee?: number | null;
     workingHours?: { day: string; isOpen: boolean; open: string; close: string }[] | null;
     logoUrl?: string; currency?: string; timezone?: string; appointmentLeadDays?: number; receiptFooter?: string; prescriptionFooter?: string;
-    notifications?: { appointmentReminders?: boolean; paymentAlerts?: boolean; queueUpdates?: boolean };
+    notifications?: { appointmentReminders?: boolean; paymentAlerts?: boolean; queueUpdates?: boolean; whatsappAppointments?: boolean; whatsappReminders?: boolean; whatsappFollowUps?: boolean; whatsappQueueUpdates?: boolean; whatsappTemplates?: Record<string, string> };
   } | null;
 }
 
@@ -58,7 +58,7 @@ export function toPublicClinic(c: ClinicSource) {
       appointmentLeadDays: c.settings?.appointmentLeadDays ?? 90,
       receiptFooter: c.settings?.receiptFooter ?? '',
       prescriptionFooter: c.settings?.prescriptionFooter ?? '',
-      notifications: { appointmentReminders: c.settings?.notifications?.appointmentReminders ?? true, paymentAlerts: c.settings?.notifications?.paymentAlerts ?? true, queueUpdates: c.settings?.notifications?.queueUpdates ?? true },
+      notifications: { appointmentReminders: c.settings?.notifications?.appointmentReminders ?? true, paymentAlerts: c.settings?.notifications?.paymentAlerts ?? true, queueUpdates: c.settings?.notifications?.queueUpdates ?? true, whatsappAppointments: c.settings?.notifications?.whatsappAppointments ?? true, whatsappReminders: c.settings?.notifications?.whatsappReminders ?? true, whatsappFollowUps: c.settings?.notifications?.whatsappFollowUps ?? true, whatsappQueueUpdates: c.settings?.notifications?.whatsappQueueUpdates ?? true, whatsappTemplates: c.settings?.notifications?.whatsappTemplates ?? {} },
     },
   };
 }

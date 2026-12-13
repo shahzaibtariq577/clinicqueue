@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { useAuth } from '../AuthContext';
+import { clinicWhatsAppUrl } from '../whatsapp';
 import { formatDay } from '../format';
 import { ConsultationRecord } from '../types';
 import { ErrorBanner, useToast } from '../ui';
@@ -16,7 +18,8 @@ export default function ConsultationPanel({ visitId, initial, disabled = false, 
   visitId: string; initial?: ConsultationRecord | null; disabled?: boolean; onDirtyChange?: (dirty: boolean) => void;
 }) {
   const toast = useToast();
-  const [printInfo, setPrintInfo] = useState<{ clinic: {name:string;phone:string;address:string}; patient:{name:string;age:number|null;gender:string|null}; doctor:{name:string;speciality:string|null}; date:string; tokenNumber:number } | null>(null);
+  const { clinic } = useAuth();
+  const [printInfo, setPrintInfo] = useState<{ clinic: {name:string;phone:string;address:string}; patient:{name:string;phone:string;age:number|null;gender:string|null}; doctor:{name:string;speciality:string|null}; date:string; tokenNumber:number } | null>(null);
   const [printing, setPrinting] = useState(false);
   const [form, setForm] = useState<ConsultationRecord>(initial ?? empty);
   const [saved, setSaved] = useState(JSON.stringify(initial ?? empty));
@@ -24,7 +27,7 @@ export default function ConsultationPanel({ visitId, initial, disabled = false, 
   const [error, setError] = useState('');
   useEffect(() => {
     let ignore = false;
-    api<{clinic:{name:string;phone:string;address:string};patient:{name:string;age:number|null;gender:string|null};doctor:{name:string;speciality:string|null};date:string;tokenNumber:number}>(`/prescriptions/visit/${visitId}`)
+    api<{clinic:{name:string;phone:string;address:string};patient:{name:string;phone:string;age:number|null;gender:string|null};doctor:{name:string;speciality:string|null};date:string;tokenNumber:number}>(`/prescriptions/visit/${visitId}`)
       .then(d => { if (!ignore) setPrintInfo(d); }).catch(() => undefined);
     return () => { ignore = true; };
   }, [visitId]);
@@ -78,6 +81,7 @@ export default function ConsultationPanel({ visitId, initial, disabled = false, 
       <label>Follow-up date<input type="date" value={form.followUpDate ?? ''} disabled={disabled} onChange={(e) => patch('followUpDate',e.target.value || null)} /></label>
     </div>
     <div className="notes-row"><button type="button" className="small" disabled={disabled || busy || !dirty} onClick={save}>Save clinical record</button>{dirty && <span className="muted">Unsaved clinical changes</span>}</div>
+    {form.followUpDate && printInfo?.patient.phone && clinic?.settings?.notifications?.whatsappFollowUps !== false && (() => { const url = clinicWhatsAppUrl(printInfo.patient.phone, clinic?.settings?.notifications?.whatsappTemplates?.followUp, 'Hello {patientName}, this is a follow-up reminder from {clinicName}. Your follow-up date is {followUpDate}. Please contact the clinic if you need to change the appointment.', { patientName: printInfo.patient.name, clinicName: clinic?.name ?? 'the clinic', followUpDate: formatDay(form.followUpDate), date: formatDay(form.followUpDate), time: '', doctorName: '', tokenNumber: String(printInfo.tokenNumber), trackingLink: '' }); return url ? <p><a className="whatsapp" href={url} target="_blank" rel="noopener noreferrer">Prepare follow-up WhatsApp reminder</a></p> : null; })()}
     {printing && printInfo && <div className="receipt rx consultation-print">
       <h2>{printInfo.clinic.name}</h2><p className="receipt-sub">{[printInfo.clinic.address,printInfo.clinic.phone].filter(Boolean).join(' | ')}</p>
       <p className="receipt-title">Consultation Summary</p>

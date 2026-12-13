@@ -39,6 +39,7 @@ async function toDto(clinicId: string, visit: NonNullable<Awaited<ReturnType<typ
     clinic: { name: clinic?.name ?? '', phone: clinic?.phone ?? '', address: clinic?.address ?? '', logoUrl: clinic?.settings?.logoUrl ?? '', prescriptionFooter: clinic?.settings?.prescriptionFooter ?? '' },
     patient: {
       name: patient?.name ?? 'Unknown',
+      phone: patient?.phone ?? '',
       age: patient ? patientAge(patient) : null,
       gender: patient?.gender ?? null,
     },

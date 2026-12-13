@@ -24,7 +24,7 @@ interface FormState {
   hours: WorkingDay[];
   logoUrl: string; currency: 'PKR' | 'USD' | 'EUR' | 'GBP'; timezone: string; appointmentLeadDays: string;
   receiptFooter: string; prescriptionFooter: string;
-  notifications: { appointmentReminders: boolean; paymentAlerts: boolean; queueUpdates: boolean };
+  notifications: NonNullable<Clinic['settings']>['notifications'];
 }
 
 type Errors = {
@@ -47,7 +47,7 @@ function toForm(c: Clinic): FormState {
     hours: (s?.workingHours ?? []).map((d) => ({ ...d })),
     logoUrl: s?.logoUrl ?? '', currency: s?.currency ?? 'PKR', timezone: s?.timezone ?? 'Asia/Karachi',
     appointmentLeadDays: String(s?.appointmentLeadDays ?? 90), receiptFooter: s?.receiptFooter ?? '', prescriptionFooter: s?.prescriptionFooter ?? '',
-    notifications: s?.notifications ?? { appointmentReminders: true, paymentAlerts: true, queueUpdates: true },
+    notifications: { appointmentReminders: true, paymentAlerts: true, queueUpdates: true, whatsappAppointments: true, whatsappReminders: true, whatsappFollowUps: true, whatsappQueueUpdates: true, whatsappTemplates: {}, ...s?.notifications, whatsappTemplates: { ...s?.notifications?.whatsappTemplates } },
   };
 }
 
@@ -247,7 +247,17 @@ export default function ClinicSettings() {
           <label className="day-check"><input type="checkbox" checked={form.notifications.appointmentReminders} onChange={(e) => set('notifications', { ...form.notifications, appointmentReminders: e.target.checked })} /> Appointment reminders</label>
           <label className="day-check"><input type="checkbox" checked={form.notifications.paymentAlerts} onChange={(e) => set('notifications', { ...form.notifications, paymentAlerts: e.target.checked })} /> Payment alerts</label>
           <label className="day-check"><input type="checkbox" checked={form.notifications.queueUpdates} onChange={(e) => set('notifications', { ...form.notifications, queueUpdates: e.target.checked })} /> Queue updates</label>
-          <p className="muted">These preferences are saved for future notification integrations. They do not enable email or SMS delivery by themselves.</p>
+          <h3>Manual WhatsApp messages</h3>
+          <p className="muted">These switches control which WhatsApp message links staff can use. WhatsApp opens with text filled in; a staff member must press Send.</p>
+          {([['whatsappAppointments', 'Appointment confirmations, reschedules and cancellations'], ['whatsappReminders', 'Appointment reminders'], ['whatsappFollowUps', 'Follow-up reminders'], ['whatsappQueueUpdates', 'Queue and token updates']] as const).map(([key, label]) => (
+            <label className="day-check" key={key}><input type="checkbox" checked={form.notifications[key]} onChange={(e) => set('notifications', { ...form.notifications, [key]: e.target.checked })} /> {label}</label>
+          ))}
+          <h3>WhatsApp message templates</h3>
+          <p className="muted">Available placeholders: {'{patientName}'}, {'{clinicName}'}, {'{doctorName}'}, {'{date}'}, {'{time}'}, {'{tokenNumber}'}, {'{trackingLink}'}, {'{followUpDate}'}. Keep medical details out of messages.</p>
+          {([['appointmentConfirmation','Appointment confirmation'],['appointmentReminder','Appointment reminder'],['appointmentRescheduled','Rescheduled appointment'],['appointmentCancelled','Appointment cancellation'],['followUp','Follow-up reminder'],['tokenUpdate','Token / queue update']] as const).map(([key,label]) => (
+            <FormField key={key} label={label} optional><textarea maxLength={500} rows={2} value={form.notifications.whatsappTemplates?.[key] ?? ''} onChange={(e) => set('notifications', { ...form.notifications, whatsappTemplates: { ...form.notifications.whatsappTemplates, [key]: e.target.value } })} /></FormField>
+          ))}
+          <p className="muted">Delivery/read tracking is not available with manual wa.me links. The app cannot know whether a message was sent, delivered or read. Automatic scheduled sending also requires a WhatsApp Business API integration, which is not part of this setup.</p>
         </section>
 
         <section className="card">

@@ -204,5 +204,5 @@ export interface ClinicSettings {
   workingHours: WorkingDay[]; // always 7 days, Monday first
   logoUrl: string; currency: 'PKR' | 'USD' | 'EUR' | 'GBP'; timezone: string; appointmentLeadDays: number;
   receiptFooter: string; prescriptionFooter: string;
-  notifications: { appointmentReminders: boolean; paymentAlerts: boolean; queueUpdates: boolean };
+  notifications: { appointmentReminders: boolean; paymentAlerts: boolean; queueUpdates: boolean; whatsappAppointments: boolean; whatsappReminders: boolean; whatsappFollowUps: boolean; whatsappQueueUpdates: boolean; whatsappTemplates: Partial<Record<'appointmentConfirmation' | 'appointmentReminder' | 'appointmentRescheduled' | 'appointmentCancelled' | 'followUp' | 'tokenUpdate', string>> };
 }

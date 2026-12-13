@@ -7,6 +7,7 @@ import AppointmentCalendar from '../components/AppointmentCalendar';
 import DoctorSchedule from '../components/DoctorSchedule';
 import WaitingList from '../components/WaitingList';
 import { useAuth } from '../AuthContext';
+import { clinicWhatsAppUrl } from '../whatsapp';
 import SlotSelect from '../components/SlotSelect';
 import '../phase5.css';
 import { Column, ConfirmDialog, DataTable, FormField, Modal, PageHeader, useToast } from '../ui';
@@ -51,7 +52,7 @@ const formatTime = (t: string) => {
 
 export default function Appointments() {
   const toast = useToast();
-  const { user } = useAuth();
+  const { user, clinic } = useAuth();
   const [scheduleVersion, setScheduleVersion] = useState(0);
   const today = todayDay();
 
@@ -309,6 +310,22 @@ export default function Appointments() {
     }
   };
 
+  const appointmentWhatsApp = (a: Appointment, kind: 'confirmation' | 'reminder' | 'rescheduled' | 'cancelled') => {
+    if (!a.patient) return null;
+    const n = clinic?.settings?.notifications;
+    if (kind === 'reminder' && n?.whatsappReminders === false) return null;
+    if (kind !== 'reminder' && n?.whatsappAppointments === false) return null;
+    const key = ({ confirmation: 'appointmentConfirmation', reminder: 'appointmentReminder', rescheduled: 'appointmentRescheduled', cancelled: 'appointmentCancelled' } as const)[kind];
+    const dateText = formatDay(a.date); const timeText = formatTime(a.time);
+    const fallback = ({
+      confirmation: `Hello {patientName}, your appointment at {clinicName} is confirmed for {date} at {time} with {doctorName}.`,
+      reminder: `Hello {patientName}, this is a reminder of your appointment at {clinicName} on {date} at {time} with {doctorName}.`,
+      rescheduled: `Hello {patientName}, your appointment at {clinicName} has been rescheduled to {date} at {time} with {doctorName}.`,
+      cancelled: `Hello {patientName}, your appointment at {clinicName} on {date} at {time} has been cancelled. Please contact the clinic if you need a new time.`,
+    } as const)[kind];
+    return clinicWhatsAppUrl(a.patient.phone, n?.whatsappTemplates?.[key], fallback, { patientName: a.patient.name, clinicName: clinic?.name ?? 'the clinic', doctorName: a.doctor?.name ?? 'the doctor', date: dateText, time: timeText, tokenNumber: a.tokenNumber == null ? '' : String(a.tokenNumber), trackingLink: '' });
+  };
+
   const columns: Column<Appointment>[] = [
     { key: 'date', header: 'Date', render: (a) => <>{formatDay(a.date)}{a.date === today && <div className="muted">Today</div>}</> },
     { key: 'time', header: 'Time', render: (a) => formatTime(a.time) },
@@ -341,6 +358,9 @@ export default function Appointments() {
       render: (a) =>
         a.status === 'booked' ? (
           <div className="row-actions">
+            {appointmentWhatsApp(a, 'confirmation') && <a className="whatsapp" href={appointmentWhatsApp(a, 'confirmation')!} target="_blank" rel="noopener noreferrer">Confirmation</a>}
+            {appointmentWhatsApp(a, 'reminder') && <a className="whatsapp" href={appointmentWhatsApp(a, 'reminder')!} target="_blank" rel="noopener noreferrer">Reminder</a>}
+            {a.reschedules?.length ? appointmentWhatsApp(a, 'rescheduled') && <a className="whatsapp" href={appointmentWhatsApp(a, 'rescheduled')!} target="_blank" rel="noopener noreferrer">Reschedule update</a> : null}
             {a.date === today && (
               <button type="button" className="small" disabled={!!checkingInId} onClick={() => checkIn(a)}>
                 {checkingInId === a.id ? 'Checking in...' : 'Check In'}
@@ -349,6 +369,8 @@ export default function Appointments() {
             <button type="button" className="small secondary" onClick={() => openMove(a)}>Reschedule</button>
             <button type="button" className="small danger" onClick={() => setPending(a)}>Cancel</button>
           </div>
+        ) : a.status === 'cancelled' ? (
+          appointmentWhatsApp(a, 'cancelled') ? <a className="whatsapp" href={appointmentWhatsApp(a, 'cancelled')!} target="_blank" rel="noopener noreferrer">Cancellation</a> : null
         ) : a.status === 'converted' ? (
           <Link className="btn small secondary" to="/queue">Open queue</Link>
         ) : null,

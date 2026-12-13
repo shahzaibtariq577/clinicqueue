@@ -28,7 +28,7 @@ const clinicSchema = new Schema(
       appointmentLeadDays: { type: Number, min: 1, max: 90, default: 90 },
       receiptFooter: { type: String, trim: true, maxlength: 300 },
       prescriptionFooter: { type: String, trim: true, maxlength: 300 },
-      notifications: { appointmentReminders: { type: Boolean, default: true }, paymentAlerts: { type: Boolean, default: true }, queueUpdates: { type: Boolean, default: true } },
+      notifications: { appointmentReminders: { type: Boolean, default: true }, paymentAlerts: { type: Boolean, default: true }, queueUpdates: { type: Boolean, default: true }, whatsappAppointments: { type: Boolean, default: true }, whatsappReminders: { type: Boolean, default: true }, whatsappFollowUps: { type: Boolean, default: true }, whatsappQueueUpdates: { type: Boolean, default: true }, whatsappTemplates: { appointmentConfirmation: { type: String, maxlength: 500 }, appointmentReminder: { type: String, maxlength: 500 }, appointmentRescheduled: { type: String, maxlength: 500 }, appointmentCancelled: { type: String, maxlength: 500 }, followUp: { type: String, maxlength: 500 }, tokenUpdate: { type: String, maxlength: 500 } } },
     },
   },
   { timestamps: true }

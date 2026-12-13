@@ -36,7 +36,7 @@ export const updateClinicSettingsSchema = z
     appointmentLeadDays: z.number().int().min(1).max(90),
     receiptFooter: z.string().trim().max(300),
     prescriptionFooter: z.string().trim().max(300),
-    notifications: z.object({ appointmentReminders: z.boolean(), paymentAlerts: z.boolean(), queueUpdates: z.boolean() }),
+    notifications: z.object({ appointmentReminders: z.boolean(), paymentAlerts: z.boolean(), queueUpdates: z.boolean(), whatsappAppointments: z.boolean().default(true), whatsappReminders: z.boolean().default(true), whatsappFollowUps: z.boolean().default(true), whatsappQueueUpdates: z.boolean().default(true), whatsappTemplates: z.object({ appointmentConfirmation: z.string().max(500), appointmentReminder: z.string().max(500), appointmentRescheduled: z.string().max(500), appointmentCancelled: z.string().max(500), followUp: z.string().max(500), tokenUpdate: z.string().max(500) }).partial().optional() }),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'Provide at least one field to update' });
