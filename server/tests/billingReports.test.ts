@@ -206,7 +206,7 @@ describe('PDF report', () => {
       'Payment method breakdown',
       'Payment transactions',
       'Dr Ahmed',
-      'Net collections after refunds: Rs 8,500',
+      'Net collections after refunds: PKR 8,500',
     ]) {
       expect(text).toContain(needle);
     }
@@ -274,7 +274,7 @@ describe('Receipts', () => {
     expect(pdf.headers['content-type']).toMatch(/application\/pdf/);
     const text = (pdf.body as Buffer).toString('latin1');
     expect(text.startsWith('%PDF-')).toBe(true);
-    for (const needle of ['R-00004', 'Sara Khan', 'Dr Khalid', 'Rs 2,000', 'Rs 1,800', 'Bank Transfer']) expect(text).toContain(needle);
+    for (const needle of ['R-00004', 'Sara Khan', 'Dr Khalid', 'PKR 2,000', 'PKR 1,800', 'Bank Transfer']) expect(text).toContain(needle);
 
     // reading and downloading changed nothing
     const after = await Bill.findOne({ clinicId: s.admin.clinicId, receiptNumber: 4 });

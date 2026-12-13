@@ -30,8 +30,8 @@ interface ClinicSource {
     defaultConsultMinutes?: number | null;
     doctorFee?: number | null;
     workingHours?: { day: string; isOpen: boolean; open: string; close: string }[] | null;
-    logoUrl?: string; currency?: string; timezone?: string; appointmentLeadDays?: number; receiptFooter?: string; prescriptionFooter?: string;
-    notifications?: { appointmentReminders?: boolean; paymentAlerts?: boolean; queueUpdates?: boolean; whatsappAppointments?: boolean; whatsappReminders?: boolean; whatsappFollowUps?: boolean; whatsappQueueUpdates?: boolean; whatsappTemplates?: Record<string, string> };
+    logoUrl?: string | null; currency?: string | null; timezone?: string | null; appointmentLeadDays?: number | null; receiptFooter?: string | null; prescriptionFooter?: string | null;
+    notifications?: { appointmentReminders?: boolean | null; paymentAlerts?: boolean | null; queueUpdates?: boolean | null; whatsappAppointments?: boolean | null; whatsappReminders?: boolean | null; whatsappFollowUps?: boolean | null; whatsappQueueUpdates?: boolean | null; whatsappTemplates?: Record<string, string | null | undefined> | null } | null;
   } | null;
 }
 

@@ -11,7 +11,7 @@ const W_BOLD = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278,
 
 /** Keeps only characters the built-in fonts can draw. */
 export function pdfSafe(text: string): string {
-  return text.replace(/[\r\n\t]+/g, ' ').replace(/[^\x20-\x7e]/g, '?');
+  return text.replace(/[\r\n\t\u00a0\u202f\u2007]+/g, ' ').replace(/[^\x20-\x7e]/g, '?');
 }
 
 export function textWidth(text: string, size: number, bold = false): number {

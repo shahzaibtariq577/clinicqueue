@@ -195,7 +195,7 @@ describe('PATCH /api/visits/:id/notes', () => {
     expect(res.status).toBe(200);
     expect(JSON.stringify(res.body)).not.toContain('secret diagnosis');
     expect(Object.keys(res.body).sort()).toEqual(
-      ['clinicName', 'doctorName', 'estimatedWait', 'nowServing', 'patientsAhead', 'status', 'tokenNumber'].sort()
+      ['clinicAddress', 'clinicName', 'clinicPhone', 'doctorName', 'estimatedWait', 'lastUpdatedAt', 'nowServing', 'patientsAhead', 'status', 'tokenNumber'].sort()
     );
   });
 });
