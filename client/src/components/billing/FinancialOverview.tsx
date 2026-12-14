@@ -14,14 +14,15 @@ interface Props {
   onReceipt: (receiptNumber: number) => void;
   /** Changes whenever a payment was collected, so the numbers reload. */
   refreshKey: number;
+  mode?: 'all' | 'overview' | 'transactions';
 }
 
 /** Admin only: summary cards, doctor-wise collection, method summary, payment table and exports. */
-export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
+export default function FinancialOverview({ onReceipt, refreshKey, mode = 'all' }: Props) {
   const { clinic } = useAuth();
   const toast = useToast();
 
-  const [preset, setPreset] = useState<RangePreset>('today');
+  const [preset, setPreset] = useState<RangePreset>(mode === 'transactions' ? 'all' : 'today');
   const [from, setFrom] = useState(todayInPakistan());
   const [to, setTo] = useState(todayInPakistan());
   const [page, setPage] = useState(1);
@@ -120,7 +121,7 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
 
   return (
     <>
-      <div className="stat-grid bill-stats">
+      {mode !== 'transactions' && <div className="stat-grid bill-stats">
         <StatCard label="Today's collection" value={show(summary ? rupees(summary.cards.todayCollection) : '')} tone="success" />
         <StatCard label="This month's collection" value={show(summary ? rupees(summary.cards.monthCollection) : '')} />
         <StatCard label="Payments today" value={show(summary ? summary.cards.paymentsToday : '')} />
@@ -129,9 +130,9 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
           value={show(summary ? rupees(summary.cards.averageFee) : '')}
           hint={summary ? `For: ${summary.range.label}` : undefined}
         />
-      </div>
+      </div>}
 
-      <section className="card" aria-labelledby="period-title">
+      {mode !== 'transactions' && <section className="card" aria-labelledby="period-title">
         <div className="bill-section-head">
           <h2 id="period-title">Financial report</h2>
           <div className="row-actions no-print">
@@ -225,17 +226,32 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
             />
           </div>
         </div>
-      </section>
+      </section>}
 
-      <section className="card mt" aria-labelledby="tx-title">
+      {mode !== 'overview' && <section className="card mt" aria-labelledby="tx-title">
         <div className="bill-section-head">
           <h2 id="tx-title">Payments</h2>
           {payments && <span className="muted">{payments.total} {query_q ? 'found' : 'in this range'}</span>}
         </div>
+        <div className="bill-filters no-print" role="group" aria-label="Transaction date range">
+          {RANGE_CHOICES.map((c) => (
+            <button key={c.value} type="button" className={`small chip ${preset === c.value ? 'on' : 'secondary'}`}
+              aria-pressed={preset === c.value} onClick={() => choose(c.value)}>{c.label}</button>
+          ))}
+        </div>
+        {preset === 'custom' && <div className="range-bar no-print">
+          <FormField label="From date" htmlFor="tx-from" error={rangeError || undefined}>
+            <input id="tx-from" type="date" value={from} max={todayInPakistan()} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
+          </FormField>
+          <FormField label="To date" htmlFor="tx-to">
+            <input id="tx-to" type="date" value={to} max={todayInPakistan()} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+          </FormField>
+        </div>}
+        {rangeError && <p className="error" role="alert">{rangeError}</p>}
         <div className="bill-search no-print">
           <input type="search" aria-label="Search payments" placeholder="Search name, phone, receipt (R-00012) or token (#3)"
             value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
-          <small className="muted">Searches the selected date range. Choose "All records" to find old receipts.</small>
+          <small className="muted">Searches the selected date range. Use “All records” to find older receipts.</small>
         </div>
         <DataTable
           columns={paymentColumns}
@@ -250,7 +266,7 @@ export default function FinancialOverview({ onReceipt, refreshKey }: Props) {
         {payments && (
           <Pagination page={payments.page} pageSize={payments.pageSize} total={payments.total} onPageChange={setPage} />
         )}
-      </section>
+      </section>}
     </>
   );
 }

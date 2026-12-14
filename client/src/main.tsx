@@ -7,6 +7,7 @@ import { ToastProvider } from './ui';
 import './styles.css';
 import './phase2.css';
 import './phase4.css';
+import './redesign.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

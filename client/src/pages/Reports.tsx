@@ -57,6 +57,7 @@ export default function Reports() {
   const isReception = user?.role === 'receptionist';
   const isDoctor = user?.role === 'doctor';
 
+  const [adminTab, setAdminTab] = useState<'daily' | 'management' | 'financial'>('daily');
   const [from, setFrom] = useState(todayInPakistan());
   const [to, setTo] = useState(todayInPakistan());
   const [report, setReport] = useState<DailyReport | null>(null);
@@ -171,9 +172,16 @@ export default function Reports() {
         />
       </div>
 
-      {isAdmin && (
+      {isAdmin && <div className="workspace-tabs no-print" role="tablist" aria-label="Report sections">
+        <button type="button" role="tab" aria-selected={adminTab === 'daily'} className={`workspace-tab ${adminTab === 'daily' ? 'active' : ''}`} onClick={() => setAdminTab('daily')}>Daily Activity</button>
+        <button type="button" role="tab" aria-selected={adminTab === 'management'} className={`workspace-tab ${adminTab === 'management' ? 'active' : ''}`} onClick={() => setAdminTab('management')}>Management Overview</button>
+        <button type="button" role="tab" aria-selected={adminTab === 'financial'} className={`workspace-tab ${adminTab === 'financial' ? 'active' : ''}`} onClick={() => setAdminTab('financial')}>Financial Reports</button>
+      </div>}
+
+      {isAdmin && adminTab === 'daily' && <div className="no-print"><PatientsChart /></div>}
+
+      {isAdmin && adminTab === 'management' && (
         <div className="no-print">
-          <PatientsChart />
           <section className="card management-report mt">
             <div className="row-actions" style={{ justifyContent: 'space-between' }}>
               <div><h2>Management overview</h2><p className="muted">Last 12 months · clinic-wide summary</p></div>
@@ -193,15 +201,23 @@ export default function Reports() {
                 <div><h3>Doctor-wise volume</h3><div className="report-table-wrap"><table><thead><tr><th>Doctor</th><th>Visits</th></tr></thead><tbody>{management.doctorVolume.map((d) => <tr key={d.doctorId}><td>{d.name}</td><td>{d.patients}</td></tr>)}</tbody></table></div></div>
                 <div><h3>Peak clinic hours</h3><div className="report-table-wrap"><table><thead><tr><th>Hour</th><th>Visits</th></tr></thead><tbody>{management.peakHours.map((h) => <tr key={h.hour}><td>{h.hour}</td><td>{h.patients}</td></tr>)}</tbody></table></div></div>
               </div>
-              <h3 className="mt">Monthly financial trend</h3>
-              <div className="report-table-wrap"><table><thead><tr><th>Month</th><th>Collections</th><th>Refunds</th><th>Expenses</th><th>Net</th></tr></thead><tbody>{management.financialTrend.map((m) => <tr key={m.month}><td>{m.month}</td><td>{m.collections.toLocaleString()}</td><td>{m.refunds.toLocaleString()}</td><td>{m.expenses.toLocaleString()}</td><td><b>{m.net.toLocaleString()}</b></td></tr>)}</tbody></table></div>
-              <p className="muted report-note">Attendance is converted appointments divided by all appointments in the period. New/returning classification is based on whether a patient had a visit before this 12-month window. Waiting time and consultation duration remain available in the daily/range report below.</p>
+              <p className="muted report-note">Attendance is converted appointments divided by all appointments in the last 12 months. New/returning classification is based on whether a patient had a visit before this 12-month window.</p>
             </>}
           </section>
         </div>
       )}
 
-      {isReception ? (
+      {isAdmin && adminTab === 'financial' && <section className="card mt no-print">
+        <div className="row-actions" style={{ justifyContent: 'space-between' }}>
+          <div><h2>Financial reports</h2><p className="muted">Last 12 months · clinic-wide financial trend</p></div>
+          <button type="button" className="small secondary" onClick={() => downloadFile('/reports/management/csv', 'clinicqueue-management-report.csv').catch((e) => setManagementError(e instanceof Error ? e.message : 'Could not export report'))}>Export financial CSV</button>
+        </div>
+        {managementLoading && <p className="muted">Loading financial metrics…</p>}
+        {managementError && <div className="error" role="alert">{managementError}</div>}
+        {management && <><div className="report-table-wrap"><table><thead><tr><th>Month</th><th>Collections</th><th>Refunds</th><th>Expenses</th><th>Net</th></tr></thead><tbody>{management.financialTrend.map((m) => <tr key={m.month}><td>{m.month}</td><td>{m.collections.toLocaleString()}</td><td>{m.refunds.toLocaleString()}</td><td>{m.expenses.toLocaleString()}</td><td><b>{m.net.toLocaleString()}</b></td></tr>)}</tbody></table></div><p className="muted report-note">Net is collections minus refunds and expenses for each month.</p></>}
+      </section>}
+
+      {(!isAdmin || adminTab === 'daily') && (isReception ? (
         <div className="range-bar no-print">
           <div className="range-actions">
             <button type="button" className="small secondary" onClick={refresh}>Refresh</button>
@@ -226,16 +242,16 @@ export default function Reports() {
             </button>
           </div>
         </div>
-      )}
-      {missingDate && <div className="error no-print" role="alert">{rangeError}</div>}
+      ))}
+      {(!isAdmin || adminTab === 'daily') && missingDate && <div className="error no-print" role="alert">{rangeError}</div>}
 
       {/* Only visible on paper */}
-      {report && <p className="print-only">Report for {periodLabel(report.from, report.to)}</p>}
+      {(!isAdmin || adminTab === 'daily') && report && <p className="print-only">Report for {periodLabel(report.from, report.to)}</p>}
 
-      {error && <div className="error">{error}</div>}
-      {loading && !report && <p className="muted">Loading...</p>}
+      {(!isAdmin || adminTab === 'daily') && error && <div className="error">{error}</div>}
+      {(!isAdmin || adminTab === 'daily') && loading && !report && <p className="muted">Loading...</p>}
 
-      {report && t && (
+      {(!isAdmin || adminTab === 'daily') && report && t && (
         <>
           {t.totalTokens === 0 ? (
             <p className="muted">No tokens were made {report.from === report.to ? `on ${formatDay(report.from)}` : `from ${formatDay(report.from)} to ${formatDay(report.to)}`}.</p>

@@ -54,6 +54,7 @@ export default function Appointments() {
   const toast = useToast();
   const { user, clinic } = useAuth();
   const [scheduleVersion, setScheduleVersion] = useState(0);
+  const [workspaceTab, setWorkspaceTab] = useState<'calendar' | 'all' | 'book'>('calendar');
   const today = todayDay();
 
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -379,9 +380,14 @@ export default function Appointments() {
 
   return (
     <div className="page">
-      <PageHeader title="Appointments" subtitle="Book a patient for a future day. When the patient arrives, press Check In to put them in the queue." />
+      <PageHeader title="Appointments" subtitle="Manage upcoming visits, check patients in and book future appointments." />
+      <div className="workspace-tabs no-print" role="tablist" aria-label="Appointment sections">
+        {([{ id: 'calendar', label: 'Calendar' }, { id: 'all', label: 'All appointments' }, { id: 'book', label: 'Book appointment' }] as const).map((item) => (
+          <button key={item.id} type="button" role="tab" aria-selected={workspaceTab === item.id} className={`workspace-tab ${workspaceTab === item.id ? 'active' : ''}`} onClick={() => setWorkspaceTab(item.id)}>{item.label}</button>
+        ))}
+      </div>
 
-      <section className="card" aria-labelledby="book-title">
+      {workspaceTab === 'book' && <section className="card" aria-labelledby="book-title">
         <h2 id="book-title">Book an appointment</h2>
         <form onSubmit={onBook} noValidate>
           <div className="form-grid token-form">
@@ -447,9 +453,9 @@ export default function Appointments() {
             <button type="submit" disabled={busy}>{busy ? 'Booking...' : 'Book appointment'}</button>
           </div>
         </form>
-      </section>
+      </section>}
 
-      <section className="card mt" aria-labelledby="list-title">
+      {workspaceTab === 'all' && <section className="card mt" aria-labelledby="list-title">
         <div className="toolbar">
           <div>
             <h2 id="list-title">Booked appointments</h2>
@@ -495,11 +501,13 @@ export default function Appointments() {
             empty={{ title: 'No appointments found', text: 'Book one above, or choose another view or filter. Past and upcoming show up to 90 days.' }}
           />
         </div>
-      </section>
+      </section>}
 
-      <WaitingList patientId={selected?.id} doctorId={doctorId} date={date} refresh={items} />
-      <AppointmentCalendar today={today} doctors={doctors} refresh={items} />
-      {user?.role === 'admin' && <DoctorSchedule doctors={doctors} onSaved={() => setScheduleVersion((n) => n + 1)} />}
+      {workspaceTab === 'calendar' && <>
+        <WaitingList patientId={selected?.id} doctorId={doctorId} date={date} refresh={items} />
+        <AppointmentCalendar today={today} doctors={doctors} refresh={items} />
+        {user?.role === 'admin' && <DoctorSchedule doctors={doctors} onSaved={() => setScheduleVersion((n) => n + 1)} />}
+      </>}
 
       <Modal open={showNew} title="Add new patient" onClose={closeNew} busy={newBusy}>
         <form onSubmit={onSaveNew} noValidate>

@@ -71,3 +71,22 @@ button.pick-item.selected { border-color: var(--blue); background: var(--blue-so
 }
 
 .priority-flag{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:999px;background:#fff1d6;color:#92400e;font-size:10px;font-weight:800;letter-spacing:.04em;vertical-align:middle}
+
+/* Fix search icon overlapping placeholder in Patient History */
+.history-search .search-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.history-search .search-input input[type="search"] {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding-left: 42px !important;
+  padding-right: 38px !important;
+}
+
+.history-search .search-input > svg {
+  left: 12px;
+  z-index: 1;
+}
